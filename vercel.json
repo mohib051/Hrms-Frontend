@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/auth/callback", "destination": "/index.html" },
+    { "source": "/employee/:path*", "destination": "/index.html" },
+    { "source": "/manager/:path*", "destination": "/index.html" },
+    { "source": "/admin/:path*", "destination": "/index.html" },
+    { "source": "/notifications", "destination": "/index.html" }
+  ]
+}
