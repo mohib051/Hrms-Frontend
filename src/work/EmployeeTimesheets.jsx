@@ -82,12 +82,13 @@ export function TimesheetGrid({ report, edits = {}, onEdit }) {
   </table>;
 }
 
-function MonthSheet({ session, detail, busy, setBusy, edits, setEdits, onSaved, onReload }) {
+function MonthSheet({ session, detail, busy, refreshing, setBusy, edits, setEdits, onSaved, onReload }) {
   const [message, setMessage] = useState(null);
   const [revision, setRevision] = useState("");
   const prior = useRemote(session, revision ? `/timesheets/${detail.id}/revisions/${revision}` : null);
   const report = revision ? prior.data?.snapshot : detail.report;
   const editable = !revision && ["DRAFT", "RETURNED"].includes(detail.state);
+  const canWithdraw = !revision && detail.state === "SUBMITTED";
   const [label, badge] = states[detail.state];
   const dirty = Object.keys(edits).length > 0;
   const total = report?.rows.reduce((sum, row) => sum + (editable && edits[row.workDate]?.hours !== undefined
@@ -129,7 +130,7 @@ function MonthSheet({ session, detail, busy, setBusy, edits, setEdits, onSaved, 
   }
 
   function withdraw() {
-    if (busy) return;
+    if (!canWithdraw || busy || refreshing) return;
     void saveChange(() => api(session, `/timesheets/${detail.id}/withdraw`, {
       method: "POST", body: { expectedVersion: detail.version },
     }), "Submission withdrawn. Edit your draft and resubmit it for approval.");
@@ -162,9 +163,13 @@ function MonthSheet({ session, detail, busy, setBusy, edits, setEdits, onSaved, 
         {detail.version > 0 ? "Edit your draft and submit it for a new approval when it is ready."
           : "Edit tasks, hours and comments in the grid. Regular workdays start at 8 hours. You can fill future dates this month and submit before month-end."}
       </p>}
-      {!revision && detail.state === "SUBMITTED" && <p className="m-0 border-b border-portal-border px-4 py-3 text-sm text-slate-700 sm:px-5">
-        To make changes, withdraw this submission, edit the draft, and resubmit it for approval.
+      {canWithdraw && <p className="m-0 border-b border-portal-border px-4 py-3 text-sm text-slate-700 sm:px-5">
+        You can withdraw and resubmit this timesheet while it’s awaiting approval. Once approved, it’s locked.
       </p>}
+      {detail.state === "APPROVED" && <div role="status" className="border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:px-5">
+        <p className="m-0 font-semibold">This timesheet is approved and locked</p>
+        <p className="mb-0 mt-1">Employees can’t edit or withdraw an approved timesheet. Contact HR to request a correction.</p>
+      </div>}
       <div className="sticky top-0 z-10 border-b border-portal-border bg-white px-4 py-3 sm:px-5">
         {message && <p role={message.error ? "alert" : "status"} className={`mb-3 mt-0 text-sm ${message.error ? "text-red-800" : "text-slate-700"}`}>{message.text}</p>}
         <div className="flex flex-wrap items-center gap-2 [&>button]:mt-0">
@@ -173,8 +178,8 @@ function MonthSheet({ session, detail, busy, setBusy, edits, setEdits, onSaved, 
             <button type="submit" value="submit" disabled={busy || !report?.rows.length}>Submit for approval</button>
             {dirty && <span className="text-sm text-slate-600">Unsaved changes</span>}
           </>}
-          {!revision && detail.state === "SUBMITTED" && <button type="button" className="secondary"
-            disabled={busy} onClick={withdraw}>Withdraw to edit</button>}
+          {canWithdraw && <button type="button" className="secondary"
+            disabled={busy || refreshing} onClick={withdraw}>Withdraw to edit</button>}
           {detail.id && <button type="button" className="secondary" disabled={busy || (dirty && !revision)}
             onClick={exportSheet}>Download Excel</button>}
           {message?.stale && <button type="button" className="secondary" onClick={onReload}>Load latest version</button>}
@@ -210,12 +215,27 @@ function MonthSheet({ session, detail, busy, setBusy, edits, setEdits, onSaved, 
 export default function EmployeeTimesheets({ session }) {
   const [month, setMonth] = useState(currentMonth);
   const [revision, setRevision] = useState(0);
+  const [refresh, setRefresh] = useState(0);
   const [saved, setSaved] = useState(null);
   const [edits, setEdits] = useState({});
   const [busy, setBusy] = useState(false);
-  const result = useRemote(session, month ? `/timesheets/mine?month=${month}` : null, revision, { keepPrevious: true });
-  const detail = saved || result.data;
+  const result = useRemote(session, month ? `/timesheets/mine?month=${month}` : null, revision + refresh, { keepPrevious: true });
+  const detail = saved && saved.at >= (result.receivedAt ?? 0) ? saved.detail : result.data;
   const dirty = Object.keys(edits).length > 0;
+  const awaitingApproval = detail?.state === "SUBMITTED";
+
+  useEffect(() => {
+    if (!awaitingApproval || busy) return;
+    function refreshStatus() {
+      if (!document.hidden) setRefresh((value) => value + 1);
+    }
+    const timer = window.setInterval(refreshStatus, 30_000);
+    window.addEventListener("focus", refreshStatus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshStatus);
+    };
+  }, [awaitingApproval, busy]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -242,7 +262,11 @@ export default function EmployeeTimesheets({ session }) {
     {!month && <p>Select a month to view your timesheet.</p>}
     <Status result={result} />
     {detail && <MonthSheet key={`${month}-${revision}`} session={session} detail={detail} busy={busy} setBusy={setBusy}
-      edits={edits} setEdits={setEdits} onSaved={(updated) => { setSaved(updated); setEdits({}); }}
+      refreshing={result.pending} edits={edits} setEdits={setEdits} onSaved={(updated) => {
+        setSaved({ detail: updated, at: Date.now() });
+        setEdits({});
+        setRefresh((value) => value + 1);
+      }}
       onReload={() => { if (reset()) setRevision((value) => value + 1); }} />}
   </div>;
 }
