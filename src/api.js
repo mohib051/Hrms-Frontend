@@ -61,13 +61,18 @@ export function api(session, path, { body, method, headers } = {}) {
   });
 }
 
-export async function download(session, path, name) {
+export async function fetchDownloadBlob(session, path) {
   const response = await fetch(`${apiUrl}${path}`, {
     headers: { Authorization: `Bearer ${session.access_token}` },
+    cache: "no-store",
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw new Error("The export could not be downloaded.");
-  const url = URL.createObjectURL(await response.blob());
+  return response.blob();
+}
+
+export async function download(session, path, name) {
+  const url = URL.createObjectURL(await fetchDownloadBlob(session, path));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

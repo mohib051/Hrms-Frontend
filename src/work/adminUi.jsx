@@ -47,7 +47,7 @@ export function Metrics({ values }) {
   </dl>;
 }
 
-export function EmployeePicker({ session, required = false, name = "employeeId", label = "Employee", emptyLabel, initial = null, exclude }) {
+export function EmployeePicker({ session, required = false, name = "employeeId", label = "Employee", emptyLabel, initial = null, exclude, onSelect }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(initial);
   const result = useRemote(session, `/employees?limit=25&search=${encodeURIComponent(search.trim())}`);
@@ -58,7 +58,11 @@ export function EmployeePicker({ session, required = false, name = "employeeId",
     </label>
     <label className="text-sm font-medium">{label}
       <select name={name} value={selected?.id || ""} required={required}
-        onChange={(event) => setSelected(options.find(({ id }) => id === event.target.value) || null)}>
+        onChange={(event) => {
+          const employee = options.find(({ id }) => id === event.target.value) || null;
+          setSelected(employee);
+          onSelect?.(employee);
+        }}>
         <option value="">{emptyLabel || (required ? "Choose an employee" : "All employees")}</option>
         {selected && !options.some(({ id }) => id === selected.id) && <option value={selected.id}>{selected.name}{selected.code && ` · ${selected.code}`}</option>}
         {options.map(({ id, name, code }) => <option key={id} value={id}>{name} · {code}</option>)}

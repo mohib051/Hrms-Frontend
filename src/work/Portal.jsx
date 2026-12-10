@@ -9,11 +9,13 @@ import { Audit, Reports } from "./AdminReports.jsx";
 import WorkUpdates from "./WorkUpdates.jsx";
 import { Approvals } from "./ReviewWork.jsx";
 import { ImportAdmin, LeaveAdmin, Notifications, TeamHome } from "./AdminWork.jsx";
+import { AdminPayroll, EmployeePayroll } from "./Payroll.jsx";
 
 const employeePages = [
   ["dashboard", "Dashboard", EmployeeDashboard],
   ["daily-updates", "Work updates", WorkUpdates], ["leaves", "Leave", EmployeeLeave],
   ["timesheets", "Timesheets", EmployeeTimesheets], ["profile", "Profile", Directory],
+  ["payroll", "Salary & Payroll", EmployeePayroll],
 ];
 const managerPages = [
   ["dashboard", "Dashboard", TeamHome], ["team", "Team", Directory],
@@ -40,7 +42,7 @@ export default function Portal({ session, identity }) {
     ...(identity.roles.includes("MANAGER") ? [{ name: "Manager", prefix: "manager", entries: managerPages }] : []),
     ...(hr || sys ? [{ name: "Admin", prefix: "admin", entries: [
       ...(hr ? hrPages : []),
-      ...(hr && sys ? [["imports", "Imports", ImportAdmin], ["audit", "Audit", Audit]] : []),
+      ...(hr && sys ? [["payroll", "Salary & Payroll", AdminPayroll], ["imports", "Imports", ImportAdmin], ["audit", "Audit", Audit]] : []),
       ...(sys ? [["settings", "Settings", Directory]] : []),
     ] }] : []),
   ];
