@@ -71,13 +71,17 @@ export async function fetchDownloadBlob(session, path) {
   return response.blob();
 }
 
-export async function download(session, path, name) {
-  const url = URL.createObjectURL(await fetchDownloadBlob(session, path));
+export function saveDownloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function download(session, path, name) {
+  saveDownloadBlob(await fetchDownloadBlob(session, path), name);
 }
 
 export function readCallback() {

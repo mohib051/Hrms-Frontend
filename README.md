@@ -12,6 +12,12 @@ Set the Supabase URL and publishable key in `.env.local`. Configure `/auth/callb
 
 Use Tailwind CSS for new and updated portal screens. Vite compiles Tailwind through `@tailwindcss/vite`. Shared form and layout styles and portal color tokens live in `src/portal.css`. Use utilities in JSX for screen-specific styling.
 
+## Email a timesheet
+
+Sign in as an employee, select a month under Timesheets, and choose **Send via Email**. Save any unsaved edits first. The draft uses your assigned manager's email when available. Enter To manually if needed, and add any HR, Accounts, or other approved recipients to CC or BCC.
+
+Choose Gmail, Outlook (work or personal), or your default email app. Verify the draft, attach the downloaded `Timesheet_{EmployeeID}_{Month}_{Year}.pdf`, and send it from your email app. If your client drops any fields or the browser blocks the tab, use **Copy email template**. The portal's approval workflow is separate. This feature needs no additional environment variables.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

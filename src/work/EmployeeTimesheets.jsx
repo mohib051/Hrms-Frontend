@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, download } from "../api.js";
+import { api, download, saveDownloadBlob } from "../api.js";
 import { currentMonth, day, human, useRemote } from "./data.js";
 import { Status } from "./common.jsx";
+import TimesheetEmailDialog from "./TimesheetEmailDialog.jsx";
+import { loadTimesheetAttachment, timesheetAttachment } from "./timesheetPdf.js";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
@@ -82,15 +84,18 @@ export function TimesheetGrid({ report, edits = {}, onEdit }) {
   </table>;
 }
 
-function MonthSheet({ session, detail, busy, refreshing, setBusy, edits, setEdits, onSaved, onReload }) {
+function MonthSheet({ session, employeeId, detail, busy, refreshing, setBusy, edits, setEdits, onSaved, onReload }) {
   const [message, setMessage] = useState(null);
   const [revision, setRevision] = useState("");
+  const [email, setEmail] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const prior = useRemote(session, revision ? `/timesheets/${detail.id}/revisions/${revision}` : null);
   const report = revision ? prior.data?.snapshot : detail.report;
   const editable = !revision && ["DRAFT", "RETURNED"].includes(detail.state);
   const canWithdraw = !revision && detail.state === "SUBMITTED";
   const [label, badge] = states[detail.state];
   const dirty = Object.keys(edits).length > 0;
+  const pdfAvailable = Boolean(employeeId && detail.employeeId === employeeId && report?.rows?.length && (!dirty || revision));
   const total = report?.rows.reduce((sum, row) => sum + (editable && edits[row.workDate]?.hours !== undefined
     ? Math.round(Number(edits[row.workDate].hours) * 60) : row.totalMinutes ?? row.actualMinutes ?? 0), 0);
   const lastReturn = detail.state === "RETURNED" && detail.actions.findLast((item) => item.state === "RETURNED");
@@ -146,6 +151,26 @@ function MonthSheet({ session, detail, busy, refreshing, setBusy, edits, setEdit
     }
   }
 
+  async function preparePdf(forEmail) {
+    if (!pdfAvailable || pdfBusy || busy) return;
+    setMessage(null);
+    const selection = { month: detail.month, id: detail.id, version: revision, employeeId, report };
+    try {
+      timesheetAttachment(report);
+      if (forEmail) {
+        setEmail(selection);
+        return;
+      }
+      setPdfBusy(true);
+      const { pdf, filename } = await loadTimesheetAttachment(session, selection);
+      saveDownloadBlob(pdf, filename);
+    } catch (error) {
+      setMessage({ text: error.message || "Could not generate the timesheet PDF.", error: true });
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return <section aria-labelledby="timesheet-month" className="rounded-xl border border-portal-border bg-white shadow-sm">
     <header className="flex flex-wrap items-start justify-between gap-4 border-b border-portal-border p-4 sm:p-5">
       <div>
@@ -182,6 +207,12 @@ function MonthSheet({ session, detail, busy, refreshing, setBusy, edits, setEdit
             disabled={busy || refreshing} onClick={withdraw}>Withdraw to edit</button>}
           {detail.id && <button type="button" className="secondary" disabled={busy || (dirty && !revision)}
             onClick={exportSheet}>Download Excel</button>}
+          <button type="button" className="secondary" disabled={busy || pdfBusy || !pdfAvailable} onClick={() => void preparePdf(false)}>
+            {pdfBusy ? "Preparing PDF…" : "Download PDF"}
+          </button>
+          <button type="button" className="secondary" disabled={busy || pdfBusy || !pdfAvailable} onClick={() => void preparePdf(true)}>
+            Send via Email
+          </button>
           {message?.stale && <button type="button" className="secondary" onClick={onReload}>Load latest version</button>}
         </div>
       </div>
@@ -209,10 +240,11 @@ function MonthSheet({ session, detail, busy, refreshing, setBusy, edits, setEdit
         </details>
       </footer>}
     </form>
+    {email && <TimesheetEmailDialog session={session} selection={email} onClose={() => setEmail(null)} />}
   </section>;
 }
 
-export default function EmployeeTimesheets({ session }) {
+export default function EmployeeTimesheets({ session, identity }) {
   const [month, setMonth] = useState(currentMonth);
   const [revision, setRevision] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -261,7 +293,7 @@ export default function EmployeeTimesheets({ session }) {
     </header>
     {!month && <p>Select a month to view your timesheet.</p>}
     <Status result={result} />
-    {detail && <MonthSheet key={`${month}-${revision}`} session={session} detail={detail} busy={busy} setBusy={setBusy}
+    {detail && <MonthSheet key={`${month}-${revision}`} session={session} employeeId={identity?.employeeId} detail={detail} busy={busy} setBusy={setBusy}
       refreshing={result.pending} edits={edits} setEdits={setEdits} onSaved={(updated) => {
         setSaved({ detail: updated, at: Date.now() });
         setEdits({});
