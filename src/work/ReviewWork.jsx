@@ -26,7 +26,7 @@ function SheetDetail({ session, identity, id, onDecision }) {
     <Status result={result} />
     {detail && <>
       <p>{detail.report.employee.name} · {detail.month} · {human(detail.state)}</p>
-      {["DRAFT", "RETURNED"].includes(detail.state) && <p className="text-sm text-slate-600">
+      {["DRAFT", "RETURNED"].includes(detail.state) && <p className="text-sm text-portal-muted">
         Showing the last submitted version. The employee must resubmit to request another approval.
       </p>}
       {detail.revisions.length > 0 && <label className="max-w-xs">Snapshot<select value={version} onChange={(event) => setVersion(event.target.value)}>
@@ -41,8 +41,8 @@ function SheetDetail({ session, identity, id, onDecision }) {
           .catch((error) => setExportError(error.message));
       }}>Download Excel</button>
       {exportError && <p role="alert">{exportError}</p>}
-      {detail.actions.length > 0 && <ul className="my-3">
-        {detail.actions.map((item) => <li key={item.id}>{new Date(item.createdAt).toLocaleString()} · {human(item.state)}{item.reason && ` · ${item.reason}`}</li>)}
+      {detail.actions.length > 0 && <ul className="my-3 divide-y divide-portal-border rounded-md border border-portal-border px-3">
+        {detail.actions.map((item) => <li className="flex flex-wrap items-center gap-2 py-2 text-sm" key={item.id}><Badge>{human(item.state)}</Badge><time className="text-portal-muted">{new Date(item.createdAt).toLocaleString()}</time>{item.reason && <span>{item.reason}</span>}</li>)}
       </ul>}
       {!version && !own && can(identity, "timesheet.review") && detail.state === "SUBMITTED" && <form className="mt-4" onSubmit={(event) => {
         event.preventDefault();
@@ -98,7 +98,7 @@ function TimesheetReviewQueue({ session, identity }) {
       <Status result={result} empty="No timesheets match these filters." />
       {result.data?.items.length > 0 && <Table headings={["Employee", "Month", "Status", "Revision", "Details"]}>
         {result.data.items.map((item) => <tr key={item.id}>
-          <td><strong>{item.employee.name}</strong><span className="block text-xs text-slate-600">{item.employee.code}</span></td>
+          <td><strong>{item.employee.name}</strong><span className="block text-xs text-portal-muted">{item.employee.code}</span></td>
           <td>{item.month}</td><td><Badge tone={item.state === "SUBMITTED" ? "pending" : item.state === "APPROVED" ? "positive" : "neutral"}>{human(item.state)}</Badge></td>
           <td>{item.version || "—"}</td>
           <td><button type="button" className="secondary text-xs" onClick={() => {
@@ -132,18 +132,18 @@ function RequestQueue({ session, identity, section }) {
     command.revision + refresh, { keepPrevious: true });
   const items = result.data?.items.filter((item) => item.employeeId !== identity.employeeId) || [];
   return <>
-    {command.message && <p className="rounded-lg bg-indigo-50 p-3 text-sm" role="status">{command.message}</p>}
+    {command.message && <p className="rounded-lg bg-portal-tint p-3 text-sm" role="status">{command.message}</p>}
     <AdminCard title={queues.find(([id]) => id === section)[1]} actions={<button type="button" className="secondary text-sm"
       disabled={result.pending || command.busy} onClick={() => { setRefresh((value) => value + 1); setCursor(""); }}>Refresh queue</button>}>
       {(result.pending || result.error) && <Status result={{ ...result, data: undefined }} />}
-      {result.data && items.length === 0 && <p className="m-0 text-sm text-slate-600">No requests to review on this page.</p>}
+      {result.data && items.length === 0 && <p className="m-0 text-sm text-portal-muted">No requests to review on this page.</p>}
       <ul className="divide-y divide-slate-200">
         {items.map((item) => <li key={item.id} className="py-3 first:pt-0">
-          <details className="m-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <details className="m-0 rounded-xl border border-portal-border bg-portal-surface p-3">
             <summary className="text-sm font-semibold">
               {item.employee.name} · {item.employee.code}
               <span className="ml-2"><Badge tone="pending">{cancellations ? "Cancellation requested" : "Pending"}</Badge></span>
-              <span className="mt-1 block font-normal text-slate-700">{corrections ? day(item.workDate)
+              <span className="mt-1 block font-normal text-portal-ink">{corrections ? day(item.workDate)
                 : `${item.leaveType.name} · ${day(item.from)} – ${day(item.through)} · ${item.days.length / 2} days`}</span>
             </summary>
             {corrections && <p className="text-sm">{new Date(item.startedAt).toLocaleString()} – {new Date(item.endedAt).toLocaleString()}</p>}

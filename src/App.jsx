@@ -3,6 +3,8 @@ import { AccountForm, PasswordSetup, AccountSecurity } from "./AccountForms.jsx"
 import { api, auth, renewSession } from "./api.js";
 import { normalizeSession, renewalDelay } from "./session.js";
 import Portal from "./work/Portal.jsx";
+import logoWhite from "./assets/logo-white.svg";
+import logoCover from "./assets/logo-cover.svg";
 import "./portal.css";
 
 export default function App() {
@@ -66,22 +68,26 @@ export default function App() {
   }
 
   const identity = account?.identity;
-  return <>
-    <header className="top"><strong>HRMS</strong>
-      {session && <div className="flex flex-wrap gap-2">
-        {identity && !identity.passwordSetupRequired && <button className="secondary" onClick={() => setSecurity((open) => !open)}>Account security</button>}
-        <button className="secondary" disabled={signingOut} onClick={signOut}>Sign out</button>
-      </div>}
-    </header>
-    <main>
-      {event && <p role="status">{event}</p>}
-      {restoring ? <p role="status">Restoring your session…</p> : !session && <AccountForm onSignIn={commitSession} />}
-      {session && !account && <p role="status">Checking your account…</p>}
-      {account?.error && <p className="panel" role="alert">{account.error}</p>}
-      {identity?.passwordSetupRequired && <PasswordSetup session={session} onSaved={() => { commitSession(null); setEvent("Password saved. Sign in again."); }} />}
-      {identity && !identity.passwordSetupRequired && (security
-        ? <AccountSecurity session={session} onSaved={() => { commitSession(null); setEvent("Password saved. Sign in again."); }} onSignedOut={() => { commitSession(null); setEvent("All sessions signed out."); }} />
-        : <Portal session={session} identity={identity} />)}
+  if (identity && !identity.passwordSetupRequired) return <Portal session={session} identity={identity} security={security}
+    onSecurity={() => setSecurity((open) => !open)} onSignOut={signOut} signingOut={signingOut} notice={event}
+    securityContent={<AccountSecurity session={session} onSaved={() => { commitSession(null); setEvent("Password saved. Sign in again."); }}
+      onSignedOut={() => { commitSession(null); setEvent("All sessions signed out."); }} />} />;
+
+  return <div className="auth-layout">
+    <aside className="auth-brand">
+      <img src={logoWhite} alt="Infystrat Software Services" />
+      <p>Human Resources Management System</p>
+    </aside>
+    <main className="auth-content">
+      <img className="auth-mobile-logo" src={logoCover} alt="Infystrat Software Services" />
+      {session && <button className="secondary auth-signout" disabled={signingOut} onClick={signOut}>Sign out</button>}
+      <div className="auth-form-area">
+        {event && <p className="feedback feedback-info" role="status">{event}</p>}
+        {restoring ? <p role="status" className="feedback feedback-info">Restoring your session…</p> : !session && <AccountForm onSignIn={commitSession} />}
+        {session && !account && <p role="status" className="feedback feedback-info">Checking your account…</p>}
+        {account?.error && <p className="feedback feedback-error" role="alert">{account.error}</p>}
+        {identity?.passwordSetupRequired && <PasswordSetup session={session} onSaved={() => { commitSession(null); setEvent("Password saved. Sign in again."); }} />}
+      </div>
     </main>
-  </>;
+  </div>;
 }

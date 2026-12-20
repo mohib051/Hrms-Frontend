@@ -50,7 +50,7 @@ export function Reports({ session, identity }) {
         const fields = Object.fromEntries(new FormData(event.currentTarget));
         setKind(formKind); setParams(fields); setCursor(""); setExportError("");
       }}>
-        <div className="grid items-start gap-3 sm:grid-cols-3">
+        <div className="grid items-start gap-3 rounded-md bg-portal-surface p-3 sm:grid-cols-3">
           <label className="text-sm font-medium">Report type<select value={formKind} onChange={(event) => setFormKind(event.target.value)}>
             {reportTypes.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></label>
@@ -59,7 +59,7 @@ export function Reports({ session, identity }) {
             <select name="source" defaultValue={params.source || "ALL"}><option value="ALL">All sources</option>
               <option value="LIVE">Live records</option><option value="HISTORICAL_IMPORT">Historical imports</option></select></label>}
         </div>
-        <details className="m-0 rounded-lg border border-slate-200 p-3">
+        <details className="m-0 rounded-lg border border-portal-border p-3">
           <summary className="text-sm font-semibold">Filter by employee or organization</summary>
           <div className="mt-3 grid items-start gap-3 sm:grid-cols-2">
             <EmployeePicker session={session} />
@@ -82,8 +82,8 @@ export function Reports({ session, identity }) {
         }}>Export page as {format === "xlsx" ? "Excel" : "CSV"}</button>)}
       </div>}>
       <Status result={report} empty="No results for these filters." />
-      {exportError && <p role="alert" className="text-sm text-rose-800">{exportError}</p>}
-      {report.data && <p className="mt-0 text-sm text-slate-600">{report.data.month}{attendance && ` · Through ${report.data.through} · ${human(report.data.source)} sources`} · {report.data.timezone}</p>}
+      {exportError && <p role="alert" className="feedback feedback-error">{exportError}</p>}
+      {report.data && <p className="mt-0 text-sm text-portal-muted">{report.data.month}{attendance && ` · Through ${report.data.through} · ${human(report.data.source)} sources`} · {report.data.timezone}</p>}
       {items.length > 0 && attendance && <>
         <h3 className="mt-4 text-sm font-semibold">Totals for this page</h3>
         <Metrics values={[
@@ -97,7 +97,7 @@ export function Reports({ session, identity }) {
         : ["Employee", "Status", kind === "leaves" ? "Requests" : "Revision"]}>
         {items.map((row) => <tr key={row.id || `${row.employeeId}:${row.status || row.state}`}>
           <td><strong>{attendance ? row.name : row.employee?.name || "Employee"}</strong>
-            <span className="block text-xs text-slate-600">{attendance ? row.code : row.employee?.code || row.employeeId}</span></td>
+            <span className="block text-xs text-portal-muted">{attendance ? row.code : row.employee?.code || row.employeeId}</span></td>
           {attendance ? <>
             <td>{hours(row.totals.actualMinutes)}</td><td>{hours(row.totals.requiredMinutes)}</td>
             <td>{row.totals.knownScheduledDays} / {row.eligibilityDays}</td><td>{row.updateDays} / {row.workedDays}</td>
@@ -143,9 +143,9 @@ export function Audit({ session }) {
           const actor = row.actor?.employee;
           return <li key={row.id} className="grid gap-2 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <div className="min-w-0"><strong className="block text-sm capitalize">{human(row.action)}</strong>
-              <time dateTime={row.createdAt} className="text-xs text-slate-600">{auditTime.format(new Date(row.createdAt))}</time></div>
+              <time dateTime={row.createdAt} className="text-xs text-portal-muted">{auditTime.format(new Date(row.createdAt))}</time></div>
             <div className="min-w-0 text-sm"><span className="block font-medium wrap-anywhere">{actor ? `${actor.name} · ${actor.code}` : row.actor?.email || row.actorId}</span>
-              {actor && <span className="text-xs text-slate-600 wrap-anywhere">{row.actor.email}</span>}</div>
+              {actor && <span className="text-xs text-portal-muted wrap-anywhere">{row.actor.email}</span>}</div>
             <details className="m-0 text-xs md:col-start-3">
               <summary className="font-semibold text-portal-action">Event details</summary>
               <dl className="mt-2 space-y-2">

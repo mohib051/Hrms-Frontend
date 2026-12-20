@@ -2,14 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import LeaveRequestForm from "./LeaveRequestForm.jsx";
 import { Status } from "./common.jsx";
 import { day, localDay, useCommand, useRemote } from "./data.js";
+import { AdminHeading } from "./adminUi.jsx";
 
 const statuses = {
-  PENDING: { label: "Pending approval", color: "bg-amber-100 text-amber-900" },
-  APPROVED: { label: "Approved", color: "bg-emerald-100 text-emerald-900" },
-  REJECTED: { label: "Rejected", color: "bg-rose-100 text-rose-900" },
-  RETURNED: { label: "Returned", color: "bg-slate-200 text-slate-800" },
-  CANCELED: { label: "Canceled", color: "bg-slate-200 text-slate-800" },
-  CANCEL_REQUESTED: { label: "Cancellation pending", color: "bg-amber-100 text-amber-900" },
+  PENDING: { label: "Pending approval", color: "bg-portal-warning-bg text-portal-warning" },
+  APPROVED: { label: "Approved", color: "bg-portal-success-bg text-portal-success" },
+  REJECTED: { label: "Rejected", color: "bg-portal-error-bg text-portal-error" },
+  RETURNED: { label: "Returned", color: "bg-slate-200 text-portal-ink" },
+  CANCELED: { label: "Canceled", color: "bg-slate-200 text-portal-ink" },
+  CANCEL_REQUESTED: { label: "Cancellation pending", color: "bg-portal-warning-bg text-portal-warning" },
 };
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -26,7 +27,7 @@ function dayCount(units) {
   return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
-const balanceCard = "min-h-36 min-w-0 rounded-xl border border-portal-border bg-white p-4 shadow-sm sm:p-5";
+const balanceCard = "min-h-32 ui-metric";
 
 function LeaveBalances({ result, holidays }) {
   const items = result.data?.items || [];
@@ -35,7 +36,7 @@ function LeaveBalances({ result, holidays }) {
   return <section aria-labelledby="leave-balances-title">
     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
       <h2 className="m-0 text-xl" id="leave-balances-title">Leave balances</h2>
-      {result.data && <span className="text-sm text-slate-600">Calendar year {result.data.year}</span>}
+      {result.data && <span className="text-sm text-portal-muted">Calendar year {result.data.year}</span>}
     </div>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="min-w-0">
@@ -48,13 +49,13 @@ function LeaveBalances({ result, holidays }) {
             <div className="h-3 w-1/2 rounded bg-slate-100" />
           </div>)}
           {items.map(({ id, name, units, annualUnits, pendingUnits }) => <article key={id} className={balanceCard}>
-            <h3 className="font-semibold text-slate-800">{name}</h3>
+            <h3 className="font-semibold text-portal-ink">{name}</h3>
             <div className="my-2 flex flex-wrap items-baseline gap-2">
-              <strong className="text-3xl tracking-tight text-teal-900 tabular-nums">{units == null ? "No fixed limit" : units / 2}</strong>
-              {units != null && <span className="text-sm text-slate-600">{units === 2 ? "day" : "days"} available</span>}
+              <strong className="text-2xl tracking-tight text-portal-header tabular-nums">{units == null ? "No fixed limit" : units / 2}</strong>
+              {units != null && <span className="text-sm text-portal-muted">{units === 2 ? "day" : "days"} available</span>}
             </div>
-            {annualUnits != null && <p className="mb-0 mt-1 text-sm text-slate-600">{dayCount(annualUnits)} annual allowance</p>}
-            {pendingUnits > 0 && <p className="mb-0 mt-2 w-fit rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+            {annualUnits != null && <p className="mb-0 mt-1 text-sm text-portal-muted">{dayCount(annualUnits)} annual allowance</p>}
+            {pendingUnits > 0 && <p className="mb-0 mt-2 w-fit rounded-full bg-portal-warning-bg px-2.5 py-1 text-xs font-semibold text-portal-warning">
               {dayCount(pendingUnits)} pending
             </p>}
           </article>)}
@@ -70,19 +71,19 @@ function Holidays({ result }) {
   const items = result.data?.items || [];
   return <aside className="panel mb-0 self-start sm:p-6" aria-labelledby="upcoming-holidays-title">
     <h2 id="upcoming-holidays-title" className="mb-1 text-xl">Upcoming holidays</h2>
-    <p className="mt-0 mb-3 text-sm text-slate-600">Next 60 days</p>
+    <p className="mt-0 mb-3 text-sm text-portal-muted">Next 60 days</p>
     <Status result={result} empty="No holidays are scheduled in the next 60 days." />
     {items.length > 0 && <ul className="divide-y divide-portal-border">
       {items.slice(0, showAll ? items.length : 4).map((item) => {
         const date = calendarDate(item.date);
         return <li key={item.date} className="flex items-center gap-3 py-3">
-          <time dateTime={day(item.date)} className="flex w-13 shrink-0 flex-col items-center rounded-lg bg-teal-50 px-2 py-1.5 font-semibold text-teal-950">
+          <time dateTime={day(item.date)} className="flex w-13 shrink-0 flex-col items-center rounded-lg bg-portal-tint px-2 py-1.5 font-semibold text-portal-header">
             <span className="text-lg leading-none">{holidayDay.format(date)}</span>
             <span className="text-xs">{holidayMonth.format(date)}</span>
           </time>
           <div className="min-w-0">
             <span className="block font-medium wrap-anywhere">{item.name}</span>
-            <span className="text-sm text-slate-600">{holidayWeekday.format(date)}</span>
+            <span className="text-sm text-portal-muted">{holidayWeekday.format(date)}</span>
           </div>
         </li>;
       })}
@@ -109,7 +110,7 @@ function CancelLeaveDialog({ item, session, onClose, onSaved }) {
     onCancel={(event) => { event.preventDefault(); if (!command.busy) onClose(); }}
     className="fixed inset-0 m-auto max-h-[90vh] w-11/12 max-w-lg overflow-y-auto rounded-xl border border-portal-border bg-white p-5 shadow-xl backdrop:bg-slate-950/55 sm:p-6">
     <h2 id={heading} className="mb-1 text-xl">{pending ? "Cancel leave request?" : "Request leave cancellation"}</h2>
-    <p id={description} className="mt-1 text-sm text-slate-600">
+    <p id={description} className="mt-1 text-sm text-portal-muted">
       {pending ? "This will withdraw your request from the approval queue." : "Your leave stays approved until HR or your manager reviews the cancellation."}
     </p>
     <form onSubmit={(event) => {
@@ -121,7 +122,7 @@ function CancelLeaveDialog({ item, session, onClose, onSaved }) {
     }}>
       <label>Reason for canceling<textarea name="reason" required maxLength={2000} rows={3}
         className="rounded-md border border-portal-control bg-white p-2 focus-visible:outline-2 focus-visible:outline-portal-focus" /></label>
-      {command.message && <p role="alert" className="m-0 text-sm text-red-800">{command.message}</p>}
+      {command.message && <p role="alert" className="m-0 text-sm text-portal-error">{command.message}</p>}
       <div className="flex flex-wrap justify-end gap-2 [&>button]:mt-0">
         <button type="button" className="secondary" disabled={command.busy} onClick={onClose}>Keep request</button>
         <button disabled={command.busy}>{command.busy ? "Saving…" : pending ? "Cancel request" : "Submit cancellation"}</button>
@@ -140,11 +141,11 @@ function HistoryEntry({ item, onCancel }) {
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
         <h3 className="font-semibold">{item.leaveType.name}</h3>
-        <p className="mb-0 mt-1 text-sm text-slate-700">{from === through ? from : `${from} – ${through}`}</p>
+        <p className="mb-0 mt-1 text-sm text-portal-ink">{from === through ? from : `${from} – ${through}`}</p>
       </div>
       {status && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.color}`}>{status.label}</span>}
     </div>
-    <p className="mb-0 mt-2 text-sm text-slate-600">{dayCount(item.days.length)} · Submitted {shortDate.format(calendarDate(item.createdAt))}</p>
+    <p className="mb-0 mt-2 text-sm text-portal-muted">{dayCount(item.days.length)} · Submitted {shortDate.format(calendarDate(item.createdAt))}</p>
     {(item.reason || lastNote) && <details className="mt-2 text-sm">
       <summary className="font-semibold text-portal-action">View request details</summary>
       {item.reason && <p className="my-2 whitespace-pre-wrap wrap-anywhere"><span className="font-medium">Reason</span> · {item.reason}</p>}
@@ -179,15 +180,16 @@ export default function EmployeeLeave({ session, identity }) {
   const types = balances.data?.items || [];
 
   return <div className="space-y-5">
+    <AdminHeading title="Leave" description="View your available leave, upcoming holidays and time-off requests." />
     <LeaveBalances result={balances} holidays={holidays} />
     <section className="panel mb-0 sm:p-6" aria-labelledby="request-leave-title">
       <h2 id="request-leave-title" className="mb-1 text-xl">Request time off</h2>
-      <p className="mb-4 mt-1 text-sm text-slate-600">Days are deducted after approval. Pending requests appear separately in your balance.</p>
+      <p className="mb-4 mt-1 text-sm text-portal-muted">Days are deducted after approval. Pending requests appear separately in your balance.</p>
       {types.length ? <LeaveRequestForm types={types} busy={submit.busy}
         onSubmit={(body, reset) => submit.run("/leaves/requests", "POST", body, {
           done: () => { reset(); setCursor(""); setFilter(""); setHistoryMessage(""); },
           text: "Leave request sent to HR.",
-        })} /> : <p className="mb-0 text-sm text-slate-600">
+        })} /> : <p className="mb-0 text-sm text-portal-muted">
           {balances.pending ? "Loading leave types…" : balances.error ? "Leave types are unavailable." : "A leave type is needed before you can submit a request."}
         </p>}
       {submit.message && <p role="status" className="mb-0 text-sm">{submit.message}</p>}
@@ -202,7 +204,7 @@ export default function EmployeeLeave({ session, identity }) {
           </select>
         </label>
       </div>
-      {historyMessage && <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-950">{historyMessage}</p>}
+      {historyMessage && <p role="status" className="rounded-md bg-portal-tint px-3 py-2 text-sm text-portal-header">{historyMessage}</p>}
       <Status result={requests} empty={filter ? "No requests match this status." : "You haven’t submitted a leave request yet."} />
       {requests.data?.items.length > 0 && <ul className="space-y-3">
         {requests.data.items.map((item) => <HistoryEntry key={item.id} item={item} onCancel={setCanceling} />)}

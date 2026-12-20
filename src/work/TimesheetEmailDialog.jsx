@@ -112,7 +112,7 @@ export default function TimesheetEmailDialog({ session, selection, onClose }) {
     className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-portal-border bg-white p-0 text-portal-ink shadow-xl backdrop:bg-slate-900/45">
     <div className="flex items-start justify-between gap-3 border-b border-portal-border px-4 py-4 sm:px-6">
       <div><h2 id={heading} className="m-0 text-xl">Send timesheet via email</h2>
-        <p className="mb-0 mt-1 text-sm text-slate-600">Review the draft before opening your email app. You’ll attach the PDF and send it there.</p></div>
+        <p className="mb-0 mt-1 text-sm text-portal-muted">Review the draft before opening your email app. You’ll attach the PDF and send it there.</p></div>
       <button type="button" className="secondary shrink-0 text-sm" onClick={onClose}>Close</button>
     </div>
     <div className="space-y-4 p-4 sm:px-6">
@@ -123,17 +123,17 @@ export default function TimesheetEmailDialog({ session, selection, onClose }) {
           <input name={key} value={draft[key]} onChange={update} maxLength={key === "subject" ? 300 : 1000}
             placeholder={key === "to" ? "Manager or other recipient" : key === "cc" ? "HR or Accounts email addresses" : undefined}
             aria-invalid={Boolean(errors[key])} className="font-normal" />
-          {errors[key] && <span role="alert" className="text-xs text-rose-800">{errors[key]}</span>}
+          {errors[key] && <span role="alert" className="text-xs text-portal-error">{errors[key]}</span>}
         </label>)}
       </div>
       <label className="text-sm font-semibold">Email body
         <textarea name="body" rows={9} maxLength={6000} value={draft.body} onChange={update} aria-invalid={Boolean(errors.body)}
           className="w-full rounded-md border border-portal-control p-2 font-normal focus-visible:outline-2 focus-visible:outline-portal-focus" />
-        {errors.body && <span role="alert" className="text-xs text-rose-800">{errors.body}</span>}
+        {errors.body && <span role="alert" className="text-xs text-portal-error">{errors.body}</span>}
       </label>
-      <p className="m-0 rounded-lg bg-slate-50 p-3 text-sm"><strong>PDF filename</strong> · <span className="wrap-anywhere">{filename}</span></p>
+      <p className="m-0 rounded-lg bg-portal-surface p-3 text-sm"><strong>PDF filename</strong> · <span className="wrap-anywhere">{filename}</span></p>
       {!file && !loadError && <p role="status" className="m-0 text-sm">Preparing timesheet PDF…</p>}
-      {loadError && <div className="text-sm"><p className="m-0 text-rose-800" role="alert">{loadError}</p>
+      {loadError && <div className="text-sm"><p className="m-0 text-portal-error" role="alert">{loadError}</p>
         <button type="button" className="secondary mt-2 text-sm" onClick={() => { setLoadError(""); setAttempt((value) => value + 1); }}>Retry PDF</button></div>}
       <label className="max-w-64 text-sm font-semibold">Outlook account
         <select value={outlook} onChange={(event) => { setOutlook(event.target.value); setOpened(false); setFallback(""); setNotice(null); }}>
@@ -146,7 +146,7 @@ export default function TimesheetEmailDialog({ session, selection, onClose }) {
         <button type="button" className="secondary" disabled={!file || opened} onClick={() => openCompose("default")}>Open Default Email App</button>
         {opened && <button type="button" className="secondary" onClick={() => { setOpened(false); setFallback(""); setNotice(null); }}>Choose another email app</button>}
       </div>
-      {notice && <div role={notice.error ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${notice.error ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-950"}`}>
+      {notice && <div role={notice.error ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${notice.error ? "bg-portal-warning-bg text-portal-warning" : "bg-portal-success-bg text-portal-success"}`}>
         {notice.text}{notice.downloaded && <p className="mb-0 mt-1">{attachmentNotice}</p>}
       </div>}
       {fallback && <a href={fallback} target="_blank" rel="noopener noreferrer" className="font-semibold text-portal-action underline">Open compose link</a>}

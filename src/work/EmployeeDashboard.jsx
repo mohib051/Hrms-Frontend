@@ -3,6 +3,7 @@ import LeaveRequestForm from "./LeaveRequestForm.jsx";
 import { day, useCommand, useRemote } from "./data.js";
 import { AttendanceSessions } from "./AttendanceDetails.jsx";
 import { attendanceDuration, attendanceTime, dailyTiming, liveTiming } from "./attendanceData.js";
+import Icon from "./Icon.jsx";
 
 const refreshInterval = 60_000;
 const dayLabel = new Intl.DateTimeFormat(undefined, {
@@ -12,8 +13,8 @@ const monthLabel = new Intl.DateTimeFormat(undefined, { month: "long", timeZone:
 const clockLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function Loading({ result }) {
-  if (result.error) return <p role="alert" className="text-sm text-red-800">{result.error}</p>;
-  return !result.data && <p role="status" className="text-sm text-slate-600">Loading…</p>;
+  if (result.error) return <p role="alert" className="feedback feedback-error"><Icon name="info" />{result.error}</p>;
+  return !result.data && <p role="status" className="feedback feedback-info"><span className="loading-indicator" />Loading…</p>;
 }
 
 function ShiftCard({ attendance, now, operation, onPunch, navigate }) {
@@ -30,30 +31,30 @@ function ShiftCard({ attendance, now, operation, onPunch, navigate }) {
     : data?.sessions.length ? "Punched out" : "Ready to punch in";
   const disabled = operation.busy || attendance.pending || Boolean(attendance.error);
 
-  return <section className="panel mb-0 flex flex-col gap-5 sm:p-6" aria-labelledby="shift-title">
+  return <section className="panel mb-0 flex flex-col gap-4" aria-labelledby="shift-title">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 id="shift-title" className="m-0 text-xl">Today’s attendance</h2>
+      <h2 id="shift-title" className="m-0 flex items-center gap-2"><Icon name="clock" className="text-portal-action" />Today’s attendance</h2>
       {data && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${paused
-        ? "bg-amber-100 text-amber-900" : open ? "bg-teal-100 text-teal-900" : "bg-slate-100 text-slate-700"}`}>{state}</span>}
+        ? "bg-portal-warning-bg text-portal-warning" : open ? "bg-portal-success-bg text-portal-success" : "bg-slate-100 text-portal-ink"}`}>{state}</span>}
     </div>
     <Loading result={attendance} />
     {data && <>
-      <div className="rounded-2xl bg-teal-50 px-5 py-4">
-        <p className="m-0 text-sm font-medium text-teal-900">Total net working time today</p>
-        <p className="my-1 text-3xl font-bold tracking-tight text-teal-950 tabular-nums sm:text-4xl">
+      <div className="rounded-md border border-portal-tint-strong bg-portal-tint px-4 py-3.5">
+        <p className="m-0 text-sm font-medium text-portal-header">Total net working time today</p>
+        <p className="my-1 text-3xl font-semibold tracking-tight text-portal-header tabular-nums">
           {attendanceDuration(timing.workedMs, true)}
         </p>
-        <p className="mb-0 text-xs text-teal-900">All of today’s sessions combined, excluding breaks.</p>
+        <p className="mb-0 text-xs text-portal-header">All of today’s sessions combined, excluding breaks.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-lg bg-slate-50 p-3"><span className="text-slate-600">Total break time</span><strong className="block tabular-nums">{attendanceDuration(timing.breakMs, true)}</strong></div>
-        <div className="rounded-lg bg-slate-50 p-3"><span className="text-slate-600">Completed sessions</span><strong className="block tabular-nums">{data.sessions.filter((session) => session.endedAt).length}</strong></div>
+        <div className="rounded-lg bg-portal-surface p-3"><span className="text-portal-muted">Total break time</span><strong className="block tabular-nums">{attendanceDuration(timing.breakMs, true)}</strong></div>
+        <div className="rounded-lg bg-portal-surface p-3"><span className="text-portal-muted">Completed sessions</span><strong className="block tabular-nums">{data.sessions.filter((session) => session.endedAt).length}</strong></div>
       </div>
-      {open && <div className={`rounded-xl border p-3 text-sm ${paused ? "border-amber-200 bg-amber-50" : "border-teal-200 bg-white"}`}>
+      {open && <div className={`rounded-xl border p-3 text-sm ${paused ? "border-amber-200 bg-portal-warning-bg" : "border-portal-tint-strong bg-white"}`}>
         <p className="m-0 font-semibold">{paused ? "Break in progress" : "Current working session"}</p>
         <p className="my-1 text-xl font-bold tabular-nums">{attendanceDuration(paused ? currentBreakMs : active.workedMs, true)}</p>
-        <p className="m-0 text-xs text-slate-600">Punched in at {attendanceTime(open.startedAt, data.timezone, data.workDate)}{paused ? " · Work timer paused" : ""}</p>
-        {!currentDay && <p className="mb-0 mt-2 font-medium text-amber-900">This session started on {day(open.workDate)}. Its time is recorded against that date. Punch out to start a new session today.</p>}
+        <p className="m-0 text-xs text-portal-muted">Punched in at {attendanceTime(open.startedAt, data.timezone, data.workDate)}{paused ? " · Work timer paused" : ""}</p>
+        {!currentDay && <p className="mb-0 mt-2 font-medium text-portal-warning">This session started on {day(open.workDate)}. Its time is recorded against that date. Punch out to start a new session today.</p>}
       </div>}
       <div className="flex flex-wrap items-center gap-2 [&>button]:mt-0">
         {!open && <button disabled={disabled} onClick={() => onPunch("punch-in")}>{data.sessions.length ? "Punch in again" : "Punch in"}</button>}
@@ -70,20 +71,20 @@ function ShiftCard({ attendance, now, operation, onPunch, navigate }) {
 function MonthlyHours({ summary, today, navigate }) {
   const metrics = summary.data?.totals;
   const asOf = today ? new Date(`${today}T00:00:00Z`) : null;
-  return <section className="panel mb-0 flex flex-col gap-4 sm:p-6" aria-labelledby="monthly-hours-title">
+  return <section className="panel mb-0 flex flex-col gap-4" aria-labelledby="monthly-hours-title">
     <div>
-      <h2 id="monthly-hours-title" className="m-0 text-xl">This month’s work hours</h2>
-      {asOf && <p className="mb-0 mt-1 text-sm text-slate-600">{monthLabel.format(asOf)} 1–{asOf.getUTCDate()}</p>}
+      <h2 id="monthly-hours-title" className="m-0 flex items-center gap-2"><Icon name="reports" className="text-portal-action" />This month’s work hours</h2>
+      {asOf && <p className="mb-0 mt-1 text-sm text-portal-muted">{monthLabel.format(asOf)} 1–{asOf.getUTCDate()}</p>}
     </div>
     <Loading result={summary} />
     {metrics && <>
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <span className="text-sm text-slate-600">Net working time</span><strong className="block text-3xl tabular-nums">{attendanceDuration(metrics.workedMs)}</strong>
-        <p className="mb-0 mt-2 text-xs text-slate-600">Includes ongoing sessions as of the last refresh.</p>
+      <div className="rounded-md border border-portal-border bg-portal-surface p-4">
+        <span className="text-sm text-portal-muted">Net working time</span><strong className="block text-2xl font-semibold text-portal-header tabular-nums">{attendanceDuration(metrics.workedMs)}</strong>
+        <p className="mb-0 mt-2 text-xs text-portal-muted">Includes ongoing sessions as of the last refresh.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <div><span className="text-slate-600">Break time</span><strong className="block tabular-nums">{attendanceDuration(metrics.breakMs)}</strong></div>
-        <div><span className="text-slate-600">Days with attendance</span><strong className="block tabular-nums">{metrics.attendanceDays}</strong></div>
+        <div><span className="text-portal-muted">Break time</span><strong className="block tabular-nums">{attendanceDuration(metrics.breakMs)}</strong></div>
+        <div><span className="text-portal-muted">Days with attendance</span><strong className="block tabular-nums">{metrics.attendanceDays}</strong></div>
       </div>
       <a className="mt-auto w-fit text-sm font-semibold text-portal-action underline-offset-4 hover:underline"
         href="/employee/timesheets" onClick={(event) => navigate(event, "/employee/timesheets")}>View timesheets</a>
@@ -103,14 +104,14 @@ function SessionHistory({ session, attendance, now, refreshRequest }) {
   const timing = row && dailyTiming(row, delta);
   return <section className="panel sm:p-6">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="m-0 text-xl">Attendance sessions</h2><p className="mb-0 mt-1 text-sm text-slate-600">Review your punch-ins, punch-outs and breaks by date.</p></div>
-      {today && <div className="flex items-end gap-2"><label className="text-xs font-semibold">Date
+      <div><h2 className="m-0 text-xl">Attendance sessions</h2><p className="mb-0 mt-1 text-sm text-portal-muted">Review your punch-ins, punch-outs and breaks by date.</p></div>
+      {today && <div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Date
         <input type="date" value={selected || today} max={today} onChange={(event) => setSelected(event.target.value)} />
       </label><button type="button" className="secondary" onClick={() => setSelected("")}>Today</button></div>}
     </div>
     <Loading result={result} />
     {row && <>
-      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-portal-surface p-3 text-sm">
         <span>{row.workDate}</span><span>Work <strong>{attendanceDuration(timing.workedMs)}</strong></span><span>Breaks <strong>{attendanceDuration(timing.breakMs)}</strong></span>
       </div>
       <AttendanceSessions row={row} timezone={result.data.timezone} delta={delta} />
@@ -125,7 +126,7 @@ function LeaveCard({ session, balances, pending, refresh, navigate }) {
   return <section className="panel sm:p-6" aria-labelledby="dashboard-leave-title">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div><h2 id="dashboard-leave-title" className="m-0 text-xl">Leave balances</h2>
-        {balances.data && <p className="mb-0 mt-1 text-sm text-slate-600">Calendar year {balances.data.year}{pending
+        {balances.data && <p className="mb-0 mt-1 text-sm text-portal-muted">Calendar year {balances.data.year}{pending
           ? ` · ${pending} pending ${pending === 1 ? "request" : "requests"}` : ""}</p>}
       </div>
       <a href="/employee/leaves" className="text-sm font-semibold text-portal-action underline-offset-4 hover:underline"
@@ -134,13 +135,13 @@ function LeaveCard({ session, balances, pending, refresh, navigate }) {
     <Loading result={balances} />
     {balances.data && !types.length && <p className="text-sm">No leave types have been configured.</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {types.map((type) => <article key={type.id} className="rounded-xl border border-portal-border bg-slate-50 p-4">
+      {types.map((type) => <article key={type.id} className="rounded-xl border border-portal-border bg-portal-surface p-4">
         <h3 className="font-semibold">{type.name}</h3>
-        <p className="my-2 text-2xl font-bold text-teal-950 tabular-nums">
-          {type.units == null ? "Unmetered" : <>{type.units / 2} <span className="text-sm font-normal text-slate-600">days available</span></>}
+        <p className="my-2 text-2xl font-bold text-portal-header tabular-nums">
+          {type.units == null ? "Unmetered" : <>{type.units / 2} <span className="text-sm font-normal text-portal-muted">days available</span></>}
         </p>
-        {type.annualUnits != null && <p className="my-1 text-sm text-slate-600">{type.annualUnits / 2} days annual allowance</p>}
-        {type.pendingUnits > 0 && <p className="my-1 text-sm font-medium text-amber-800">{type.pendingUnits / 2} days pending</p>}
+        {type.annualUnits != null && <p className="my-1 text-sm text-portal-muted">{type.annualUnits / 2} days annual allowance</p>}
+        {type.pendingUnits > 0 && <p className="my-1 text-sm font-medium text-portal-warning">{type.pendingUnits / 2} days pending</p>}
         <button type="button" className="secondary mt-3" aria-expanded={selected === type.id}
           aria-label={`Request ${type.name}`} disabled={request.busy} onClick={() => setSelected(type.id)}>Request leave</button>
       </article>)}
@@ -192,24 +193,25 @@ export default function EmployeeDashboard({ session, navigate }) {
   });
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-slate-950 to-teal-900 px-5 py-6 text-white shadow-sm sm:px-7">
+    <header className="page-heading">
       <div>
-        {today && <p className="m-0 text-sm font-semibold text-teal-100">{dayLabel.format(new Date(`${today}T00:00:00Z`))}</p>}
-        <h1 className="my-1 text-3xl tracking-tight sm:text-4xl">{summary.data?.employeeName
+        <h1>{summary.data?.employeeName
           ? `Welcome, ${summary.data.employeeName}` : "Employee dashboard"}</h1>
-        {summary.data?.unread > 0 && <a href="/notifications" className="text-sm text-teal-100 underline"
+        {today && <p>{dayLabel.format(new Date(`${today}T00:00:00Z`))}</p>}
+        {summary.data?.unread > 0 && <a href="/notifications" className="text-sm text-portal-action underline"
           onClick={(event) => navigate(event, "/notifications")}>{summary.data.unread} unread notifications</a>}
       </div>
-      <div className="text-sm">
-        <button type="button" className="secondary border-white" disabled={refreshing} onClick={refresh}>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" className="secondary" disabled={refreshing} onClick={refresh}>
+          <Icon name="refresh" size={15} />
           {refreshing ? "Refreshing…" : "Refresh now"}
         </button>
-        <p className="mb-0 mt-2 text-teal-100">
+        <p className="m-0 text-portal-muted">
           {refreshedAt ? `Updated ${clockLabel.format(refreshedAt)} · ` : ""}Auto-refresh in <span className="tabular-nums">{remaining}s</span>
         </p>
       </div>
     </header>
-    <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <ShiftCard attendance={attendance} now={now} operation={shift} onPunch={punch} navigate={navigate} />
       <MonthlyHours summary={summary} today={today} navigate={navigate} />
     </div>

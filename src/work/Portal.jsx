@@ -13,6 +13,7 @@ import { AdminPayroll, EmployeePayroll } from "./Payroll.jsx";
 import AccessManagement from "./AccessManagement.jsx";
 import { can } from "./access.js";
 import { AssignedTimesheets, Projects } from "./AssignedWork.jsx";
+import PortalLayout from "./PortalLayout.jsx";
 
 const employeePages = [
   ["dashboard", "Dashboard", EmployeeDashboard],
@@ -22,7 +23,7 @@ const employeePages = [
 ];
 const employeeAccess = ["dashboard.self", "task.read", "leave.read", "timesheet.read", "employee.read", "payroll.self"];
 
-export default function Portal({ session, identity }) {
+export default function Portal({ session, identity, security, securityContent, onSecurity, onSignOut, signingOut, notice }) {
   const [path, setPath] = useState(() => window.location.pathname);
   useEffect(() => {
     const update = () => setPath(window.location.pathname);
@@ -57,34 +58,17 @@ export default function Portal({ session, identity }) {
   function navigate(event, value) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
-    if (value !== window.location.pathname) history.pushState(null, "", value);
+    if (value !== window.location.pathname) {
+      history.pushState(null, "", value);
+      window.scrollTo(0, 0);
+    }
     setPath(value);
   }
 
-  return <>
-    <nav aria-label="Portal navigation" className="panel">
-      <div className="flex flex-wrap gap-2 border-b border-portal-border pb-3">
-        {groups.map((item) => {
-          const href = `/${item.prefix}/${item.entries[0][0]}`;
-          return <a key={item.prefix} href={href} onClick={(event) => navigate(event, href)}
-            className={item.prefix === group?.prefix && path !== "/notifications"
-              ? "rounded-md bg-portal-header px-3 py-2 font-semibold text-white"
-              : "rounded-md px-3 py-2 font-semibold hover:bg-portal-surface"}>{item.name}</a>;
-        })}
-        {has("notification.read") && <a href="/notifications" onClick={(event) => navigate(event, "/notifications")}
-          aria-current={path === "/notifications" ? "page" : undefined}
-          className="rounded-md px-3 py-2 font-semibold hover:bg-portal-surface">Notifications</a>}
-      </div>
-      {group && path !== "/notifications" && <div className="flex flex-wrap gap-x-4 gap-y-2 pt-3">
-        {group.entries.map(([route, label]) => {
-          const href = `/${group.prefix}/${route}`;
-          return <a key={route} href={href} onClick={(event) => navigate(event, href)}
-            aria-current={activePath === href ? "page" : undefined}
-            className={activePath === href ? "font-semibold underline decoration-2 underline-offset-4" : "hover:underline"}>{label}</a>;
-        })}
-      </div>}
-    </nav>
-    {Page ? <Page key={activePath} session={session} identity={identity} portal={group?.prefix} page={active?.[0]} navigate={navigate} />
-      : <p>Your account has no employee profile or assigned portal role.</p>}
-  </>;
+  return <PortalLayout groups={groups} group={group} activePath={activePath} activeLabel={path === "/notifications" ? "Notifications" : active?.[1] || "Workspace"}
+    notifications={has("notification.read")} navigate={navigate} identity={identity} security={security} onSecurity={onSecurity}
+    onSignOut={onSignOut} signingOut={signingOut} notice={notice}>
+    {security ? securityContent : Page ? <Page key={activePath} session={session} identity={identity} portal={group?.prefix} page={active?.[0]} navigate={navigate} />
+      : <section className="panel"><p>Your account has no employee profile or assigned portal role.</p></section>}
+  </PortalLayout>;
 }

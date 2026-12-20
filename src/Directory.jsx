@@ -4,6 +4,7 @@ import { can } from "./work/access.js";
 import EmployeeOverview from "./work/EmployeeOverview.jsx";
 import { AdminHeading, Badge, EmployeePicker } from "./work/adminUi.jsx";
 import { Table } from "./work/common.jsx";
+import Icon from "./work/Icon.jsx";
 
 const catalogs = ["departments", "clients", "projects"];
 
@@ -30,7 +31,7 @@ function EmployeeFields({ employee, departments }) {
 }
 
 export default function Directory({ session, identity, portal }) {
-  const [selected, setSelected] = useState(null);
+  const [selection, setSelected] = useState(null);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [records, setRecords] = useState(null);
@@ -52,6 +53,7 @@ export default function Directory({ session, identity, portal }) {
     search, ...(personal ? { employeeId: identity.employeeId } : {}),
     ...(department ? { departmentId: department } : {}), ...(account ? { active: account } : {}),
   }).toString();
+  const selected = selection || (personal && records?.params === params ? records.items[0] : null);
 
   useEffect(() => {
     let active = true;
@@ -125,15 +127,14 @@ export default function Directory({ session, identity, portal }) {
   }
 
   return <>
-    {adminDirectory && <AdminHeading title="Employees" description="Find an employee and review their profile, assignments, and work history.">
+    <AdminHeading title={personal ? "My profile" : manager && !adminDirectory ? "My team" : "Employees"} description={personal ? "View your employment details and assignments." : "Find an employee and review their profile, assignments, and work history."}>
       {catalog && <a href="#add-employee" className="rounded-lg bg-portal-action px-4 py-2 text-sm font-semibold text-white">
         {"Add employee"}
       </a>}
-    </AdminHeading>}
-    <p role="status">{message}</p>
-    <section className={adminDirectory
-      ? "panel rounded-2xl border-slate-200 shadow-sm [&_thead]:bg-slate-50 [&_tbody>tr:hover]:bg-slate-50" : "panel"}>
-      <h2>{adminDirectory ? "Employee directory" : manager ? "My team" : "My profile"}</h2>
+    </AdminHeading>
+    {message && <p className="feedback feedback-info" role="status">{message}</p>}
+    {(!personal || !selected) && <section className="panel">
+      <h2>{adminDirectory ? "Employee directory" : manager ? "Team members" : "Employee details"}</h2>
       {(adminDirectory || manager) && <form className={adminDirectory ? "mb-4 max-w-none items-end sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]" : "inline"} onSubmit={(event) => {
         event.preventDefault();
         const filters = new FormData(event.currentTarget);
@@ -150,14 +151,14 @@ export default function Directory({ session, identity, portal }) {
         </>}
         <button disabled={pageBusy}>{adminDirectory ? "Apply filters" : "Search"}</button>
       </form>}
-      {directoryError && <p role="alert">{directoryError}</p>}
-      {!visibleRecords && !directoryError && <p role="status">Loading employees…</p>}
-      {visibleRecords?.items.length === 0 && <p>No employees found.</p>}
+      {directoryError && <p className="feedback feedback-error" role="alert">{directoryError}</p>}
+      {!visibleRecords && !directoryError && <p className="feedback feedback-info" role="status"><span className="loading-indicator" />Loading employees…</p>}
+      {visibleRecords?.items.length === 0 && <div className="empty-state"><Icon name="empty" size={26} />No employees found.</div>}
       {adminDirectory && visibleRecords?.items.length > 0 ? <Table headings={["Employee", "Department", "Manager", "Account"]}>
-        {visibleRecords.items.map((employee) => <tr key={employee.id} className={selected?.id === employee.id ? "bg-indigo-50/60" : ""}>
+        {visibleRecords.items.map((employee) => <tr key={employee.id} className={selected?.id === employee.id ? "bg-portal-tint/60" : ""}>
           <td><button type="button" aria-current={selected?.id === employee.id ? "true" : undefined} disabled={busy} onClick={() => openProfile(employee)}
             className="border-0 bg-transparent p-0 text-left font-semibold text-portal-action underline-offset-4 hover:underline">{employee.name}</button>
-            <span className="block text-xs text-slate-600">{employee.code}{employee.designation && ` · ${employee.designation}`}</span></td>
+            <span className="block text-xs text-portal-muted">{employee.code}{employee.designation && ` · ${employee.designation}`}</span></td>
           <td>{employee.department?.name || "Unassigned"}</td><td>{employee.manager?.name || "Unassigned"}</td>
           <td><Badge tone={employee.active ? employee.invitationPending ? "pending" : "positive" : "neutral"}>
             {employee.status}
@@ -172,12 +173,12 @@ export default function Directory({ session, identity, portal }) {
         </li>)}
       </ul>}
       {visibleRecords?.nextCursor && <button className="secondary mt-3" onClick={nextPage} disabled={pageBusy}>Load more employees</button>}
-    </section>
+    </section>}
 
     {selected && <section className="panel" key={selected.id} id="employee-profile">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
-        <div><h2 ref={profileHeading} tabIndex={-1} className="m-0 scroll-mt-4">{selected.name}</h2>
-          <p className="mt-1 mb-0 text-sm text-slate-600">{selected.code}{selected.designation && ` · ${selected.designation}`}</p></div>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-portal-border pb-3">
+        <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-md bg-portal-tint text-lg font-semibold text-portal-action" aria-hidden="true">{selected.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span><div><h2 ref={profileHeading} tabIndex={-1} className="m-0 scroll-mt-24">{selected.name}</h2>
+          <p className="mt-1 mb-0 text-sm text-portal-muted">{selected.code}{selected.designation && ` · ${selected.designation}`}</p></div></div>
         <Badge tone={selected.active ? "positive" : "neutral"}>{selected.status}</Badge>
       </div>
       <dl className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -186,11 +187,11 @@ export default function Directory({ session, identity, portal }) {
           ["Reports to", selected.manager?.name || "Unassigned"], ["Start date", selected.startDate],
           ["End date", selected.endDate || "—"], ["Projects", selected.projects.map(({ name }) => name).join(", ") || "Unassigned"],
           ...(adminDirectory ? [["Sign-in setup", selected.status]] : []),
-        ].map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-3">
-          <dt className="text-xs font-semibold text-slate-600">{label}</dt><dd className="mt-1 text-sm wrap-anywhere">{value}</dd>
+        ].map(([label, value]) => <div key={label} className="rounded-lg bg-portal-surface p-3">
+          <dt className="text-xs font-semibold text-portal-muted">{label}</dt><dd className="mt-1 text-sm wrap-anywhere">{value}</dd>
         </div>)}
       </dl>
-      {(hr || manager) && <details className="text-xs text-slate-600"><summary>Employee reference</summary><code>{selected.id}</code></details>}
+      {(hr || manager) && <details className="text-xs text-portal-muted"><summary>Employee reference</summary><code>{selected.id}</code></details>}
       {can(identity, "attendance.read", "ORG") && <EmployeeOverview session={session} employeeId={selected.id} />}
       {hr && catalog && <>
         <details><summary>Edit employee profile</summary>
@@ -218,25 +219,25 @@ export default function Directory({ session, identity, portal }) {
           </form>
         </details>
       </>}
-      {can(identity, "employee.manage_account") && identity.employeeId !== selected.id && <div className="flex flex-wrap gap-2">
+      {can(identity, "employee.manage_account") && identity.employeeId !== selected.id && <div className="mt-4 flex flex-wrap gap-2 border-t border-portal-border pt-4">
         {selected.active ? <>
           <button className="secondary" disabled={busy} onClick={() => mutate(`/employees/${selected.id}/suspend`, "POST", undefined, "Account suspended.", true)}>Suspend account</button>
-          <button className="secondary" disabled={busy} onClick={() => { if (window.confirm(`Deactivate ${selected.name}?`)) void mutate(`/employees/${selected.id}/deactivate`, "POST", undefined, "Account deactivated.", true); }}>Deactivate account</button>
+          <button className="button-danger" disabled={busy} onClick={() => { if (window.confirm(`Deactivate ${selected.name}?`)) void mutate(`/employees/${selected.id}/deactivate`, "POST", undefined, "Account deactivated.", true); }}>Deactivate account</button>
         </> : <button className="secondary" disabled={busy} onClick={() => mutate(`/employees/${selected.id}/activate`, "POST", undefined, "Account activated. Employee can sign in.", true)}>Activate account</button>}
       </div>}
     </section>}
 
-    {hr && catalog && <>
-      <section className="panel scroll-mt-4" id="add-employee">
+    {hr && catalog && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <section className="panel scroll-mt-24" id="add-employee">
         <h2>{"Add employee"}</h2>
-        <form onSubmit={(event) => submit(event, async (form, element) => {
+        <form className="max-w-none sm:grid-cols-2" onSubmit={(event) => submit(event, async (form, element) => {
           const saved = await mutate("/employees", "POST", { ...profileFields(form), email: form.get("email") },
             ({ invitation }) => invitation === "ACTIVE" ? "Employee created and activated." : "Employee created. Activate the account from their profile.");
           if (saved) element.reset();
         })}>
           <EmployeeFields departments={catalog.departments} />
           <label>Work email<input name="email" type="email" required /></label>
-          <button disabled={busy}>{"Create employee"}</button>
+          <button className="self-end" disabled={busy}>{"Create employee"}</button>
         </form>
       </section>
       <section className="panel">
@@ -258,7 +259,7 @@ export default function Directory({ session, identity, portal }) {
           <button disabled={busy}>Create record</button>
         </form>
       </section>
-    </>}
+    </div>}
 
   </>;
 }

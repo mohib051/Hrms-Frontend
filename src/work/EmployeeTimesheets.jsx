@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api, download, saveDownloadBlob } from "../api.js";
 import { currentMonth, day, human, useRemote } from "./data.js";
 import { Status } from "./common.jsx";
+import { AdminHeading } from "./adminUi.jsx";
+import Icon from "./Icon.jsx";
 import TimesheetEmailDialog from "./TimesheetEmailDialog.jsx";
 import { loadTimesheetAttachment, timesheetAttachment } from "./timesheetPdf.js";
 
@@ -11,10 +13,10 @@ const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", time
 const toDate = (value) => new Date(`${value}T00:00:00Z`);
 const hourValue = (minutes) => minutes == null ? "" : String(Number((minutes / 60).toFixed(2)));
 const states = {
-  DRAFT: ["Draft", "bg-slate-100 text-slate-700"],
-  RETURNED: ["Returned for changes", "bg-amber-100 text-amber-900"],
-  SUBMITTED: ["Awaiting approval", "bg-sky-100 text-sky-900"],
-  APPROVED: ["Approved", "bg-emerald-100 text-emerald-900"],
+  DRAFT: ["Draft", "bg-slate-100 text-portal-ink"],
+  RETURNED: ["Returned for changes", "bg-portal-warning-bg text-portal-warning"],
+  SUBMITTED: ["Awaiting approval", "bg-portal-tint-strong text-portal-header"],
+  APPROVED: ["Approved", "bg-portal-success-bg text-portal-success"],
 };
 const fieldClass = "block w-full scroll-mt-28 rounded-md border border-portal-border bg-white px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-portal-focus";
 const headClass = "px-3 py-3";
@@ -33,7 +35,7 @@ export function TimesheetGrid({ report, edits = {}, onEdit }) {
 
   return <table className="w-full border-collapse text-left text-sm">
     <caption className="sr-only">Daily timesheet for {report.month}</caption>
-    <thead className="sr-only bg-slate-50 text-slate-700 md:not-sr-only">
+    <thead className="sr-only bg-portal-surface text-portal-ink md:not-sr-only">
       <tr>
         <th scope="col" className={headClass}>Date</th>
         <th scope="col" className={headClass}>Day</th>
@@ -49,15 +51,15 @@ export function TimesheetGrid({ report, edits = {}, onEdit }) {
         const dateLabel = dateFormat.format(date);
         const values = { ...fieldsOf(row), ...edits[workDate] };
         const update = ({ target }) => onEdit(workDate, target.name, target.value);
-        return <tr key={workDate} className={`grid grid-cols-2 py-2 md:table-row ${workDate === today ? "bg-sky-50"
-          : row.requiredMinutes === 0 ? "bg-slate-50" : ""}`}>
+        return <tr key={workDate} className={`grid grid-cols-2 py-2 md:table-row ${workDate === today ? "bg-portal-tint"
+          : row.requiredMinutes === 0 ? "bg-portal-surface" : ""}`}>
           <th scope="row" className={`${cellClass} text-slate-900`}>
             <time dateTime={workDate} className="whitespace-nowrap">{dateLabel}</time>
-            {workDate === today && <span className="mt-1 block text-xs font-medium text-sky-800">Today</span>}
+            {workDate === today && <span className="mt-1 block text-xs font-medium text-portal-action">Today</span>}
           </th>
-          <td className={`${cellClass} text-right text-slate-700 md:text-left`}>
+          <td className={`${cellClass} text-right text-portal-ink md:text-left`}>
             {weekdayFormat.format(date)}
-            {row.holiday && <span className="block text-xs text-slate-600">{row.holiday}</span>}
+            {row.holiday && <span className="block text-xs text-portal-muted">{row.holiday}</span>}
           </td>
           <td className={`${cellClass} col-span-2 md:table-cell`}>
             <span aria-hidden="true" className="mb-1 block font-medium md:hidden">Work Updates / Task</span>
@@ -178,40 +180,40 @@ function MonthSheet({ session, employeeId, detail, busy, refreshing, setBusy, ed
         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>{revision ? `Revision ${revision}` : label}</span>
       </div>
       <div className="text-right">
-        <span className="block text-xs font-semibold text-slate-600">Monthly total</span>
+        <span className="block text-xs font-semibold text-portal-muted">Monthly total</span>
         <strong className="text-2xl tabular-nums">{total === undefined ? "—" : `${hourValue(total)} h`}</strong>
       </div>
-      {lastReturn?.reason && <p className="m-0 w-full rounded-md bg-amber-50 p-3 text-sm text-amber-950">{lastReturn.reason}</p>}
+      {lastReturn?.reason && <p className="m-0 w-full rounded-md bg-portal-warning-bg p-3 text-sm text-portal-warning">{lastReturn.reason}</p>}
     </header>
     <form onSubmit={persist} className="block max-w-none">
-      {editable && <p className="m-0 border-b border-portal-border px-4 py-3 text-sm text-slate-700 sm:px-5">
+      {editable && <p className="m-0 border-b border-portal-border px-4 py-3 text-sm text-portal-ink sm:px-5">
         {detail.version > 0 ? "Edit your draft and submit it for a new approval when it is ready."
           : "Edit tasks, hours and comments in the grid. Regular workdays start at 8 hours. You can fill future dates this month and submit before month-end."}
       </p>}
-      {canWithdraw && <p className="m-0 border-b border-portal-border px-4 py-3 text-sm text-slate-700 sm:px-5">
+      {canWithdraw && <p className="m-0 border-b border-portal-border px-4 py-3 text-sm text-portal-ink sm:px-5">
         You can withdraw and resubmit this timesheet while it’s awaiting approval. Once approved, it’s locked.
       </p>}
-      {detail.state === "APPROVED" && <div role="status" className="border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:px-5">
+      {detail.state === "APPROVED" && <div role="status" className="border-b border-emerald-100 bg-portal-success-bg px-4 py-3 text-sm text-portal-success sm:px-5">
         <p className="m-0 font-semibold">This timesheet is approved and locked</p>
         <p className="mb-0 mt-1">Employees can’t edit or withdraw an approved timesheet. Contact HR to request a correction.</p>
       </div>}
-      <div className="sticky top-0 z-10 border-b border-portal-border bg-white px-4 py-3 sm:px-5">
-        {message && <p role={message.error ? "alert" : "status"} className={`mb-3 mt-0 text-sm ${message.error ? "text-red-800" : "text-slate-700"}`}>{message.text}</p>}
+      <div className="sticky top-[var(--topbar-height)] z-10 border-b border-portal-border bg-white px-4 py-3 sm:px-5">
+        {message && <p role={message.error ? "alert" : "status"} className={`feedback mb-3 mt-0 ${message.error ? "feedback-error" : "feedback-info"}`}>{message.text}</p>}
         <div className="flex flex-wrap items-center gap-2 [&>button]:mt-0">
           {editable && <>
             <button type="submit" value="draft" className="secondary" disabled={busy || !dirty}>Save draft</button>
             <button type="submit" value="submit" disabled={busy || !report?.rows.length}>Submit for approval</button>
-            {dirty && <span className="text-sm text-slate-600">Unsaved changes</span>}
+            {dirty && <span className="text-sm text-portal-muted">Unsaved changes</span>}
           </>}
           {canWithdraw && <button type="button" className="secondary"
             disabled={busy || refreshing} onClick={withdraw}>Withdraw to edit</button>}
           {detail.id && <button type="button" className="secondary" disabled={busy || (dirty && !revision)}
-            onClick={exportSheet}>Download Excel</button>}
+            onClick={exportSheet}><Icon name="download" size={15} />Download Excel</button>}
           <button type="button" className="secondary" disabled={busy || pdfBusy || !pdfAvailable} onClick={() => void preparePdf(false)}>
-            {pdfBusy ? "Preparing PDF…" : "Download PDF"}
+            <Icon name="download" size={15} />{pdfBusy ? "Preparing PDF…" : "Download PDF"}
           </button>
           <button type="button" className="secondary" disabled={busy || pdfBusy || !pdfAvailable} onClick={() => void preparePdf(true)}>
-            Send via Email
+            <Icon name="email" size={15} />Send via Email
           </button>
           {message?.stale && <button type="button" className="secondary" onClick={onReload}>Load latest version</button>}
         </div>
@@ -223,7 +225,7 @@ function MonthSheet({ session, employeeId, detail, busy, refreshing, setBusy, ed
           onEdit={editable ? edit : null} />
       </fieldset>}
       {report?.rows.length === 0 && <p className="px-5">There are no eligible dates in this month.</p>}
-      {detail.revisions.length > 0 && <footer className="rounded-b-xl border-t border-portal-border bg-slate-50 p-4 sm:p-5">
+      {detail.revisions.length > 0 && <footer className="rounded-b-xl border-t border-portal-border bg-portal-surface p-4 sm:p-5">
         <details className="m-0 text-sm">
           <summary className="font-medium text-portal-action">Submission history</summary>
           <label className="mt-2 max-w-60">View version
@@ -284,13 +286,12 @@ export default function EmployeeTimesheets({ session, identity }) {
   }
 
   return <div className="space-y-4">
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <h1 className="m-0 text-2xl sm:text-3xl">Timesheets</h1>
+    <AdminHeading title="Timesheets" description="Review, edit and submit your monthly timesheet.">
       <label className="text-sm font-semibold">Month
         <input type="month" value={month} max={currentMonth()} disabled={busy}
           onChange={(event) => { if (reset()) setMonth(event.target.value); }} />
       </label>
-    </header>
+    </AdminHeading>
     {!month && <p>Select a month to view your timesheet.</p>}
     <Status result={result} />
     {detail && <MonthSheet key={`${month}-${revision}`} session={session} employeeId={identity?.employeeId} detail={detail} busy={busy} setBusy={setBusy}

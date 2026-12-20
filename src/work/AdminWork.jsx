@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Panel, Status, Table } from "./common.jsx";
-import { EmployeePicker } from "./adminUi.jsx";
+import { AdminHeading, Badge, EmployeePicker, Metrics } from "./adminUi.jsx";
+import Icon from "./Icon.jsx";
 import { day, hours, human, localDay, useCommand, useRemote } from "./data.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -14,15 +15,15 @@ function submit(event, callback) {
 export function TeamHome({ session, portal }) {
   const [cursor, setCursor] = useState("");
   const result = useRemote(session, `/dashboard/${portal}${cursor ? `?cursor=${cursor}` : ""}`);
-  return <Panel title={portal === "admin" ? "Organization attendance" : "Team attendance"}>
+  return <><AdminHeading title={portal === "admin" ? "Organization attendance" : "Team attendance"} description="Review attendance and outstanding work requests." /><Panel title="Attendance overview">
     <Status result={result} />
     {result.data && <>
-      <p>{result.data.workDate} · {result.data.timezone} · {result.data.activeEmployees} active employees</p>
-      <p>{result.data.pending.corrections} attendance corrections · {result.data.pending.leave} leave approvals · {result.data.pending.timesheets} timesheets pending</p>
+      <p className="text-portal-muted">{result.data.workDate} · {result.data.timezone}</p>
+      <Metrics values={[["Active employees", result.data.activeEmployees], ["Attendance corrections", result.data.pending.corrections], ["Leave approvals", result.data.pending.leave], ["Timesheets pending", result.data.pending.timesheets]]} />
       <Table headings={["Employee", "Status", "Attendance", "Approved leave"]}>
         {result.data.items.map((row) => <tr key={row.employeeId}>
-          <td>{row.name} · {row.code}</td><td>{row.active ? "Active" : "Inactive"}</td>
-          <td>{row.open ? "Open session" : row.punched ? "Recorded" : row.scheduled ? "Not punched in" : "Non-working day"}</td><td>{row.leaveUnits / 2} days</td>
+          <td><strong>{row.name}</strong><span className="block text-xs text-portal-muted">{row.code}</span></td><td><Badge tone={row.active ? "positive" : "neutral"}>{row.active ? "Active" : "Inactive"}</Badge></td>
+          <td><Badge tone={row.open ? "positive" : row.punched ? "info" : row.scheduled ? "pending" : "neutral"}>{row.open ? "Open session" : row.punched ? "Recorded" : row.scheduled ? "Not punched in" : "Non-working day"}</Badge></td><td>{row.leaveUnits / 2} days</td>
         </tr>)}
       </Table>
       <div className="mt-3 flex flex-wrap gap-2 [&>button]:mt-0">
@@ -30,7 +31,7 @@ export function TeamHome({ session, portal }) {
         {result.data.nextCursor && <button onClick={() => setCursor(result.data.nextCursor)}>Next page</button>}
       </div>
     </>}
-  </Panel>;
+  </Panel></>;
 }
 
 export function LeaveAdmin({ session }) {
@@ -40,11 +41,13 @@ export function LeaveAdmin({ session }) {
   const [adjustment, setAdjustment] = useState(() => crypto.randomUUID());
   const options = types.data?.items.map(({ id, name }) => <option key={id} value={id}>{name}</option>);
   return <>
-    <p role="status">{command.message}</p>
+    <AdminHeading title="Leave policies" description="Configure leave types, annual entitlements and employee balance adjustments." />
+    {command.message && <p role="status" className="feedback feedback-info">{command.message}</p>}
+    <div className="grid items-start gap-4 xl:grid-cols-2">
     <Panel title="Leave types">
       <Status result={types} />
-      {types.data?.items.map(({ id, code, name }) => <p key={id}>{name} · {code}</p>)}
-      <form onSubmit={(event) => submit(event, (data, form) => command.run("/leaves/types", "POST",
+      {!!types.data?.items.length && <Table headings={["Leave type", "Code"]}>{types.data.items.map(({ id, code, name }) => <tr key={id}><td>{name}</td><td><code>{code}</code></td></tr>)}</Table>}
+      <form className="mt-4 max-w-none" onSubmit={(event) => submit(event, (data, form) => command.run("/leaves/types", "POST",
         { code: data.get("code"), name: data.get("name"), balanceRequired: data.has("balanceRequired") }, { done: () => form.reset() }))}>
         <label>Code<input name="code" maxLength={24} required /></label><label>Name<input name="name" maxLength={120} required /></label>
         <label className="flex items-center"><input type="checkbox" name="balanceRequired" defaultChecked /> Charge leave to a balance</label>
@@ -53,8 +56,8 @@ export function LeaveAdmin({ session }) {
     </Panel>
     <Panel title="Entitlement and accrual">
       <Status result={policies} />
-      {policies.data?.items.map((item) => <p key={item.id}>{item.leaveType.name} · {item.annualUnits / 2} days · {human(item.accrual)} · effective {day(item.startsOn)}</p>)}
-      <form onSubmit={(event) => submit(event, (data) => command.run("/leave-policies", "POST", {
+      {!!policies.data?.items.length && <Table headings={["Leave type", "Allowance", "Accrual", "Effective date"]}>{policies.data.items.map((item) => <tr key={item.id}><td>{item.leaveType.name}</td><td>{item.annualUnits / 2} days</td><td>{human(item.accrual)}</td><td>{day(item.startsOn)}</td></tr>)}</Table>}
+      <form className="mt-4 max-w-none" onSubmit={(event) => submit(event, (data) => command.run("/leave-policies", "POST", {
         leaveTypeId: data.get("leaveTypeId"), startsOn: data.get("startsOn"), annualUnits: Number(data.get("days")) * 2,
         accrual: data.get("accrual"), carryCapUnits: Number(data.get("carryDays")) * 2,
       }))}>
@@ -67,8 +70,9 @@ export function LeaveAdmin({ session }) {
         <button disabled={command.busy}>Save policy</button>
       </form>
     </Panel>
+    </div>
     <Panel title="Opening balances and adjustments">
-      <form onSubmit={(event) => submit(event, (data, form) => command.run("/leaves/ledger/adjust", "POST", {
+      <form className="max-w-none sm:grid-cols-2" onSubmit={(event) => submit(event, (data, form) => command.run("/leaves/ledger/adjust", "POST", {
         employeeId: data.get("employeeId").trim(), leaveTypeId: data.get("leaveTypeId"), year: Number(data.get("year")),
         units: Number(data.get("days")) * 2, reason: data.get("reason"), reference: adjustment,
       }, { done: () => { setAdjustment(crypto.randomUUID()); form.reset(); } }))}>
@@ -77,7 +81,7 @@ export function LeaveAdmin({ session }) {
         <label>Year<input type="number" min="2000" max="2099" name="year" defaultValue={localDay().slice(0, 4)} required /></label>
         <label>Days to add or deduct<input type="number" step=".5" min="-366" max="366" name="days" required /></label>
         <label>Reason<input name="reason" maxLength={2000} required /></label>
-        <button disabled={command.busy}>Post adjustment</button>
+        <button className="self-end" disabled={command.busy}>Post adjustment</button>
       </form>
     </Panel>
   </>;
@@ -92,6 +96,8 @@ export function ImportAdmin({ session }) {
   const preview = useRemote(session, selected ? `/imports/${selected}/preview` : null, command.revision);
   function open(id) { setSelected(id); setExcluded([]); }
   return <>
+    <AdminHeading title="Imports" description="Upload historical timesheet workbooks and review the records before importing." />
+    <div className="grid items-start gap-4 xl:grid-cols-2">
     <Panel title="Import historical timesheets">
       <p>Choose an employee and month, then upload an XLSX workbook to review its rows before confirming.</p>
       <form onSubmit={(event) => submit(event, (data) => {
@@ -104,24 +110,25 @@ export function ImportAdmin({ session }) {
       })}>
         <EmployeePicker session={session} required />
         <label>Timesheet month<input name="month" type="month" required aria-describedby="import-month-hint" />
-          <span id="import-month-hint" className="text-xs text-slate-600">Choose the month shown in the workbook’s daily rows.</span>
+          <span id="import-month-hint" className="text-xs text-portal-muted">Choose the month shown in the workbook’s daily rows.</span>
         </label>
         <label>Worksheet name (optional)<input name="sheet" maxLength={31} aria-describedby="import-sheet-hint" />
-          <span id="import-sheet-hint" className="text-xs text-slate-600">Leave blank to use the first worksheet, or enter the exact Excel tab name.</span>
+          <span id="import-sheet-hint" className="text-xs text-portal-muted">Leave blank to use the first worksheet, or enter the exact Excel tab name.</span>
         </label>
         <label>Workbook<input type="file" name="workbook" accept=".xlsx" required /></label>
         <button disabled={command.busy}>Generate preview</button>
       </form>
-      <p role="status">{command.message}</p>
+      {command.message && <p role="status" className="feedback feedback-info">{command.message}</p>}
     </Panel>
     <Panel title="Import batches">
       <Status result={batches} />
-      {batches.data?.items.map((item) => <p key={item.id}><button className="secondary" onClick={() => open(item.id)}>
-        {item.employee.name} · {item.month} · {human(item.status)}
-      </button></p>)}
+      {!!batches.data?.items.length && <Table headings={["Employee", "Month", "Status", "Action"]}>{batches.data.items.map((item) => <tr key={item.id}>
+        <td>{item.employee.name}</td><td>{item.month}</td><td><Badge>{human(item.status)}</Badge></td><td><button className="secondary" onClick={() => open(item.id)}>View</button></td>
+      </tr>)}</Table>}
       {cursor && <button className="secondary" onClick={() => setCursor("")}>First page</button>}
       {batches.data?.nextCursor && <button onClick={() => setCursor(batches.data.nextCursor)}>Next page</button>}
     </Panel>
+    </div>
     {selected && <Panel title="Import preview">
       <Status result={preview} />
       {preview.data && <>
@@ -160,17 +167,18 @@ export function Notifications({ session, identity, navigate }) {
   const command = useCommand(session);
   const [cursor, setCursor] = useState("");
   const result = useRemote(session, `/notifications${cursor ? `?cursor=${cursor}` : ""}`, command.revision);
-  return <Panel title="Notifications">
+  return <><AdminHeading title="Notifications" description="Review updates and requests requiring your attention." /><Panel title="Inbox">
     <Status result={result} />
-    {result.data?.items.map((item) => <div key={item.id} className="border-b border-portal-border py-2">
-      <p>{item.message} · {new Date(item.createdAt).toLocaleString()}</p>
+    {result.data?.items.map((item) => <div key={item.id} className="flex flex-wrap items-start gap-3 border-b border-portal-border py-3">
+      <span className={`rounded-md p-2 ${item.readAt ? "bg-portal-surface text-portal-muted" : "bg-portal-tint text-portal-action"}`}><Icon name="notifications" /></span>
+      <div className="min-w-0 flex-1"><p className="m-0 font-medium wrap-anywhere">{item.message}</p><p className="mb-0 mt-1 text-xs text-portal-muted">{new Date(item.createdAt).toLocaleString()}</p>
       {item.type === "LEAVE_ADMIN" && identity.permissions.some(({ permission, scope }) => permission === "leave.read" && scope === "ORG") &&
         <a className="mr-3 text-sm font-semibold text-portal-action underline" href="/admin/approvals"
-          onClick={(event) => navigate(event, "/admin/approvals")}>Open approvals</a>}
-      {!item.readAt && <button className="secondary" disabled={command.busy} onClick={() => command.run(`/notifications/${item.id}/read`, "PATCH")}>Mark read</button>}
+          onClick={(event) => navigate(event, "/admin/approvals")}>Open approvals</a>}</div>
+      {!item.readAt && <button className="secondary text-xs" disabled={command.busy} onClick={() => command.run(`/notifications/${item.id}/read`, "PATCH")}>Mark read</button>}
     </div>)}
     {cursor && <button className="secondary mt-3" onClick={() => setCursor("")}>First page</button>}
     {result.data?.nextCursor && <button className="mt-3" onClick={() => setCursor(result.data.nextCursor)}>Next page</button>}
     <p role="status">{command.message}</p>
-  </Panel>;
+  </Panel></>;
 }

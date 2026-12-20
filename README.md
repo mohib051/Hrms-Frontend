@@ -1,12 +1,24 @@
 # React + Vite
 
-## HRMS setup
+## Local HRMS setup
 
 Use Node 24 LTS. On a fresh checkout, run `npm ci`. Run `npm run dev` for Vite on port 5173, `npm run lint` for ESLint, and `npm run build` for production assets in `dist/`.
 
-The Express API runs separately on port 5000. See `.env.example` for the API base URL. Treat all `VITE_*` values as public.
+The Express API runs separately on port 5000. From PowerShell in this repository:
 
-Only the backend API URL is required. Use the password or email OTP form. The backend stores the session and issues a rotating HttpOnly refresh cookie, allowing the browser to restore sign-in after a reload. For Docker, the frontend uses the same-origin `/api/v1` proxy.
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd ci
+npm.cmd run dev
+```
+
+Set `VITE_API_BASE_URL=http://localhost:5000/api/v1` in the frontend `.env`. Start the API and configure its database and authentication secrets using the setup and first-administrator instructions in `../hrms-backend/README.md`. Open http://localhost:5173. Treat all `VITE_*` values as public. Authentication secrets belong in the backend environment.
+
+Only the backend API URL is required. Use the password or email OTP form. The backend stores the session and issues a rotating HttpOnly refresh cookie, allowing the browser to restore sign-in after a reload.
+
+## Docker setup
+
+Keep `hrms-backend` and `hrms-frontend` as sibling directories. Follow the backend README's Docker setup to create `hrms-backend/deploy/.env` and generate the database and authentication secrets. Start Docker Desktop, then run `start.bat` from `hrms-backend/deploy`. The frontend Dockerfile builds the React application and Nginx serves it at http://localhost:8080 with the same-origin `/api/v1` proxy. Use `stop.bat` from the same directory to stop the application. The backend README also documents production deployment.
 
 ## Styling
 

@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Panel, Status, Table } from "./common.jsx";
 import { day, localDay, useCommand, useRemote } from "./data.js";
+import { AdminHeading } from "./adminUi.jsx";
 
 const statuses = {
-  COMPLETED: { label: "Completed", color: "bg-emerald-50 text-emerald-800" },
-  IN_PROGRESS: { label: "In progress", color: "bg-sky-50 text-sky-800" },
-  BLOCKED: { label: "Blocked", color: "bg-amber-50 text-amber-900" },
+  COMPLETED: { label: "Completed", color: "bg-portal-success-bg text-portal-success" },
+  IN_PROGRESS: { label: "In progress", color: "bg-portal-tint text-portal-action" },
+  BLOCKED: { label: "Blocked", color: "bg-portal-warning-bg text-portal-warning" },
 };
 
 function projectName(item) {
@@ -46,7 +47,7 @@ function WorkUpdateForm({ initial, projects, busy, onSave, onCancel }) {
         </select>
       </label>
     </div>
-    <label>Notes <span className="text-xs font-normal text-slate-600">Optional</span>
+    <label>Notes <span className="text-xs font-normal text-portal-muted">Optional</span>
       <textarea name="remarks" defaultValue={initial?.remarks || ""} maxLength={2000} rows={3}
         className="rounded-md border border-portal-control p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-portal-focus" />
     </label>
@@ -74,7 +75,7 @@ function EditWorkUpdate({ session, item, projects, onSaved, onCancel }) {
     <WorkUpdateForm initial={item} projects={projects} busy={operation.busy}
       onSave={(data) => operation.run(`/daily-tasks/${item.id}`, "PATCH", data, { done: onSaved })}
       onCancel={onCancel} />
-    {operation.message && <p role="alert" className="text-sm text-red-800">{operation.message}</p>}
+    {operation.message && <p role="alert" className="text-sm text-portal-error">{operation.message}</p>}
   </dialog>;
 }
 
@@ -90,14 +91,14 @@ function WorkUpdateFilter({ dates, onApply }) {
     onApply({ from, through });
   }
 
-  return <section className="mb-4 rounded-lg border border-portal-border bg-portal-surface p-4">
-    <h3 className="mb-2 font-semibold">Apply filter</h3>
+  return <section className="mb-4 rounded-md border border-portal-border bg-portal-surface p-3">
+    <h3 className="mb-2 text-sm font-semibold">Filter by date</h3>
     <form className="max-w-none sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={apply}>
       <label>Start date<input className="bg-white" type="date" name="from" defaultValue={dates.from} required /></label>
       <label>End date<input className="bg-white" type="date" name="through" defaultValue={dates.through} required /></label>
       <button>Apply filter</button>
     </form>
-    {error && <p role="alert" className="mb-0 text-sm text-red-800">{error}</p>}
+    {error && <p role="alert" className="mb-0 text-sm text-portal-error">{error}</p>}
   </section>;
 }
 
@@ -117,10 +118,11 @@ export default function WorkUpdates({ session, identity }) {
   const projects = profile.data?.projects || [];
 
   return <>
+    <AdminHeading title="Work updates" description="Record tasks and review your daily work history." />
     <Panel title="Add work update">
       <WorkUpdateForm projects={projects} busy={add.busy} onSave={(data, form) =>
         add.run("/daily-tasks", "POST", data, { done: () => form.reset(), text: "Work update added." })} />
-      {add.message && <p role="status" className="text-sm">{add.message}</p>}
+      {add.message && <p role="status" className="feedback feedback-info">{add.message}</p>}
     </Panel>
     <section className="panel" aria-labelledby="work-update-history">
       <h2 id="work-update-history" ref={historyHeading} tabIndex={-1}>Work update history</h2>
@@ -139,7 +141,7 @@ export default function WorkUpdates({ session, identity }) {
               setEditMessage("");
               setEditing(item);
             }}>Edit</button>
-            <button className="secondary" aria-label={`Remove ${item.title}`} disabled={remove.busy} onClick={() => {
+            <button className="button-danger" aria-label={`Remove ${item.title}`} disabled={remove.busy} onClick={() => {
               if (window.confirm("Remove this work update?")) {
                 setEditMessage("");
                 void remove.run(`/daily-tasks/${item.id}`, "DELETE", undefined, { text: "Work update removed." });

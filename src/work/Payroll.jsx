@@ -4,6 +4,7 @@ import { can } from "./access.js";
 import { AdminCard, AdminHeading, Badge, EmployeePicker } from "./adminUi.jsx";
 import { Status, Table } from "./common.jsx";
 import { currentMonth, useRemote } from "./data.js";
+import Icon from "./Icon.jsx";
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -28,8 +29,8 @@ function DownloadButton({ session, path, month, label = "Download PDF" }) {
       try { await download(session, path, `payslip-${month}.pdf`); }
       catch { setError("Could not download this payslip. Try again."); }
       finally { setBusy(false); }
-    }}>{busy ? "Downloading…" : label}</button>
-    {error && <span className="block text-xs text-rose-800" role="alert">{error}</span>}
+    }}><Icon name="download" size={15} />{busy ? "Downloading…" : label}</button>
+    {error && <span className="block text-xs text-portal-error" role="alert">{error}</span>}
   </>;
 }
 
@@ -77,14 +78,10 @@ function PreviewButton({ session, path, title }) {
   return <>
     <button type="button" className="secondary inline-flex items-center gap-2 text-sm" disabled={busy}
       aria-label={`Preview ${title} (opens in a new tab)`} onClick={openPreview}>
-      <span aria-hidden="true" className="inline-flex size-4 items-center justify-center">
-        <span className="inline-flex size-3 rotate-45 items-center justify-center rounded-[70%_15%] border border-current">
-          <span className="size-1 rounded-full bg-current" />
-        </span>
-      </span>
+      <Icon name="preview" size={16} />
       {busy ? "Opening…" : "Preview"}
     </button>
-    {error && <span className="basis-full text-xs text-rose-800" role="alert">{error}</span>}
+    {error && <span className="basis-full text-xs text-portal-error" role="alert">{error}</span>}
   </>;
 }
 
@@ -120,10 +117,11 @@ export function EmployeePayroll({ session }) {
       {data.currentPublished ? "Published" : "Not published yet"}
     </Badge>}>
       {first && <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="m-0 text-xs font-semibold text-slate-600">Latest available payslip</p>
-          <p className="m-0 mt-1 text-lg font-semibold">{payMonthLabel(first.payMonth)}</p></div>
+        <div className="flex items-center gap-3"><span className="rounded-md bg-portal-tint p-3 text-portal-action"><Icon name="payroll" size={24} /></span><div><p className="m-0 text-xs font-semibold text-portal-muted">Latest available payslip</p>
+          <p className="m-0 mt-1 text-lg font-semibold">{payMonthLabel(first.payMonth)}</p></div></div>
         <PayslipPdfActions key={first.id} session={session} path={`/payroll/me/payslips/${first.id}/download`} month={first.payMonth} />
       </div>}
+      {!first && <div className="empty-state"><Icon name="payroll" size={26} />No published payslips are available yet.</div>}
     </AdminCard>}
     <AdminCard title="Payslip history" actions={<label className="min-w-32 text-sm font-semibold">Year
       <select value={year} onChange={(event) => { setYear(event.target.value); setCursor(""); }}>
@@ -246,13 +244,13 @@ function UploadPayslips({ session, replacement, onChanged, onCancel }) {
         <input type="file" accept=".pdf,application/pdf" multiple={!replacement} onChange={chooseFiles} disabled={busy || locked} />
       </label>
     </div>
-    {!replacement && <p className="text-sm text-slate-600">For automatic matching, name files with the employee code, such as EMP001.pdf.</p>}
-    {message && <p role="alert" className="text-sm text-rose-800">{message}</p>}
-    {entries.length > 0 && <ul className="my-3 divide-y divide-slate-200 rounded-xl border border-slate-200 px-3">
+    {!replacement && <p className="text-sm text-portal-muted">For automatic matching, name files with the employee code, such as EMP001.pdf.</p>}
+    {message && <p role="alert" className="text-sm text-portal-error">{message}</p>}
+    {entries.length > 0 && <ul className="my-3 divide-y divide-slate-200 rounded-xl border border-portal-border px-3">
       {entries.map((entry) => <li className="grid items-start gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" key={entry.id}>
         <div><strong className="block text-sm wrap-anywhere">{entry.file.name}</strong>
-          {entry.error && <p role="alert" className="m-0 text-xs text-rose-800">{entry.error}</p>}
-          {entry.employee && duplicateEmployee(entry) && <p className="m-0 text-xs text-rose-800">Another selected file is mapped to this employee.</p>}
+          {entry.error && <p role="alert" className="m-0 text-xs text-portal-error">{entry.error}</p>}
+          {entry.employee && duplicateEmployee(entry) && <p className="m-0 text-xs text-portal-error">Another selected file is mapped to this employee.</p>}
         </div>
         {entry.started || replacement ? <p className="m-0 text-sm">{entry.employee?.name} · {entry.employee?.code}</p>
           : <fieldset className="min-w-0 border-0 p-0" disabled={busy}>
@@ -348,14 +346,14 @@ export function AdminPayroll({ session, identity }) {
         </label>
         <EmployeePicker session={session} onSelect={(value) => { setEmployee(value); setCursor(""); setHistory(null); }} />
       </div>
-      {message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-rose-800" : "text-emerald-900"}>{message.text}</p>}
+      {message && <p role={message.error ? "alert" : "status"} className={`feedback ${message.error ? "feedback-error" : "feedback-success"}`}>{message.text}</p>}
       <Status result={result} empty="No payslip records match these filters." />
       {result.data?.items.length > 0 && <Table headings={["Employee", "Month", "Versions", "Actions"]}>
         {result.data.items.map((item) => {
           const published = item.revisions.find(({ status }) => status === "PUBLISHED");
           const draft = item.revisions.find(({ status }) => ["READY", "UPLOAD_PENDING"].includes(status));
           return <tr key={item.id}>
-            <td><strong>{item.employee.name}</strong><span className="block text-xs text-slate-600">{item.employee.code}</span></td>
+            <td><strong>{item.employee.name}</strong><span className="block text-xs text-portal-muted">{item.employee.code}</span></td>
             <td>{payMonthLabel(item.payMonth)}</td>
             <td>{item.revisions.map((row) => <span key={row.id} className="mb-1 block"><RevisionBadge status={row.status} />
               <span className="ml-1 text-xs">v{row.revision}</span></span>)}</td>

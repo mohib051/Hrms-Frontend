@@ -30,7 +30,7 @@ export default function LeaveRequestForm({ types, initialType = "", busy, onSubm
     </div>
     <label>Reason<textarea name="reason" required maxLength={2000} rows={3}
       className="rounded-md border border-portal-control bg-white p-2" /></label>
-    {error && <p role="alert" className="my-0 text-sm text-red-800">{error}</p>}
+    {error && <p role="alert" className="my-0 text-sm text-portal-error">{error}</p>}
     <div className="flex flex-wrap justify-end gap-2 [&>button]:mt-0">
       {onCancel && <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>}
       <button disabled={busy}>{busy ? "Sending…" : "Submit request"}</button>

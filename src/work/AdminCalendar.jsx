@@ -32,10 +32,10 @@ function Schedules({ session, command }) {
           }, { done: () => form.reset(), text: "Schedule created." });
         }}>
           <label>Schedule name<input name="name" required maxLength={120} /></label>
-          <fieldset className="border-slate-200">
+          <fieldset className="border-portal-border">
             <legend className="text-sm font-medium">Required minutes by day</legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {weekdays.map((key, index) => <label key={key}>{key}<input type="number" name={key} min="0" max="1440"
+              {weekdays.map((key, index) => <label className="grid gap-1" key={key}>{key}<input type="number" name={key} min="0" max="1440"
                 defaultValue={index === 0 || index === 6 ? 0 : 480} required /></label>)}
             </div>
           </fieldset>
@@ -85,7 +85,7 @@ export default function AdminCalendar({ session }) {
   return <>
     <AdminHeading title="Calendar" description="Manage holidays and assign working hours." />
     <Segments label="Calendar views" options={[["holidays", "Holidays"], ["schedules", "Work schedules"]]} value={view} onChange={setView} />
-    {command.message && <p role="status" className="rounded-lg bg-indigo-50 px-4 py-2 text-sm">{command.message}</p>}
+    {command.message && <p role="status" className="rounded-lg bg-portal-tint px-4 py-2 text-sm">{command.message}</p>}
     {view === "schedules" ? <Schedules session={session} command={command} /> : <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <AdminCard title={monthLabel.format(firstDay)} actions={<div className="flex flex-wrap gap-2 [&>button]:mt-0">
         <button type="button" className="secondary text-xs" aria-label="Previous month"
@@ -99,7 +99,7 @@ export default function AdminCalendar({ session }) {
         </label>
         {(holidayResult.pending || holidayResult.error) && <Status result={holidayResult} empty="" />}
         <div className="grid grid-cols-7 gap-1">
-          {weekdays.map((name) => <span key={name} className="pb-1 text-center text-xs font-semibold text-slate-600">{name}</span>)}
+          {weekdays.map((name) => <span key={name} className="pb-1 text-center text-xs font-semibold text-portal-muted">{name}</span>)}
           {weekdays.slice(0, firstDay.getUTCDay()).map((name) => <span key={name} aria-hidden="true" />)}
           {Array.from({ length: lastDay.getUTCDate() }, (_, index) => {
             const value = `${period}-${String(index + 1).padStart(2, "0")}`;
@@ -108,7 +108,7 @@ export default function AdminCalendar({ session }) {
               aria-label={`${dateLabel.format(toDate(value))}${name ? `, ${name}` : ""}`}
               className={`!m-0 flex min-h-10 w-full flex-col items-center justify-center rounded-md px-0.5 py-1 text-xs tabular-nums sm:min-h-12
                 ${selected === value ? "border-portal-action bg-portal-action text-white" : name
-                  ? "border-indigo-100 bg-indigo-50 text-indigo-900" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-100"}`}
+                  ? "border-portal-tint-strong bg-portal-tint text-portal-header" : "border-portal-border bg-white text-portal-ink hover:bg-slate-100"}`}
               onClick={() => setSelected(value)}>
               {index + 1}{name && <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
             </button>;
@@ -122,23 +122,23 @@ export default function AdminCalendar({ session }) {
             const form = new FormData(event.currentTarget);
             void command.run("/holidays", "POST", { name: form.get("name"), date: selected }, { text: "Holiday saved." });
           }}>
-            <p className="m-0 text-sm text-slate-700">{dateLabel.format(toDate(selected))}</p>
+            <p className="m-0 text-sm text-portal-ink">{dateLabel.format(toDate(selected))}</p>
             <label>Name<input name="name" required maxLength={120} defaultValue={dates.get(selected) || ""} /></label>
             <div className="flex flex-wrap gap-2 [&>button]:mt-0">
               <button disabled={command.busy || holidayResult.pending || Boolean(holidayResult.error)}>Save holiday</button>
-              {dates.has(selected) && <button type="button" className="secondary text-rose-800" disabled={command.busy} onClick={() => {
+              {dates.has(selected) && <button type="button" className="secondary text-portal-error" disabled={command.busy} onClick={() => {
                 if (window.confirm(`Remove ${dates.get(selected)}?`)) void command.run(`/holidays/${selected}`, "DELETE", undefined, { text: "Holiday removed." });
               }}>Remove holiday</button>}
             </div>
           </form>
         </AdminCard>
         <AdminCard title="Holidays this month" actions={holidayResult.data && <Badge>{holidays.length}</Badge>}>
-          {holidayResult.data && holidays.length === 0 && <p className="m-0 text-sm text-slate-600">No holidays scheduled.</p>}
+          {holidayResult.data && holidays.length === 0 && <p className="m-0 text-sm text-portal-muted">No holidays scheduled.</p>}
           <ul className="divide-y divide-slate-100">
             {holidays.map((item) => <li key={item.date} className="py-2">
-              <button type="button" className="w-full border-0 bg-transparent p-0 text-left text-sm text-portal-ink hover:underline"
+              <button type="button" className="w-full flex-col items-start gap-1 border-0 bg-transparent p-0 text-left text-sm text-portal-ink hover:underline"
                 onClick={() => setSelected(day(item.date))}>
-                <span className="font-semibold">{item.name}</span><span className="block text-xs text-slate-600">{dateLabel.format(toDate(day(item.date)))}</span>
+                <span className="font-semibold">{item.name}</span><span className="block text-xs text-portal-muted">{dateLabel.format(toDate(day(item.date)))}</span>
               </button>
             </li>)}
           </ul>
