@@ -51,7 +51,9 @@ export default function Portal({ session, identity, security, securityContent, o
     ...(identity.roles.some((role) => ["ADMIN", "MANAGER", "HR", "FINANCE"].includes(role)) ? [{ name: "Admin", prefix: "admin", entries: adminPages }] : []),
   ].filter((item) => item.entries.length);
   const group = groups.find(({ prefix }) => path.startsWith(`/${prefix}/`)) || groups[0];
-  const active = group?.entries.find(([route]) => path === `/${group.prefix}/${route}`) || group?.entries[0];
+  const employeeRoute = group?.prefix === "admin" && /^\/admin\/employees\/([^/]+)\/?$/.exec(path);
+  const active = group?.entries.find(([route]) => path === `/${group.prefix}/${route}` || (employeeRoute && route === "employees")) || group?.entries[0];
+  const employeeId = active?.[0] === "employees" && employeeRoute ? employeeRoute[1] : undefined;
   const Page = path === "/notifications" ? Notifications : active?.[2];
   const activePath = path === "/notifications" ? path : active ? `/${group.prefix}/${active[0]}` : "/";
 
@@ -65,10 +67,10 @@ export default function Portal({ session, identity, security, securityContent, o
     setPath(value);
   }
 
-  return <PortalLayout groups={groups} group={group} activePath={activePath} activeLabel={path === "/notifications" ? "Notifications" : active?.[1] || "Workspace"}
+  return <PortalLayout groups={groups} group={group} activePath={activePath} activeLabel={path === "/notifications" ? "Notifications" : employeeId ? "Employee profile" : active?.[1] || "Workspace"}
     notifications={has("notification.read")} navigate={navigate} identity={identity} security={security} onSecurity={onSecurity}
     onSignOut={onSignOut} signingOut={signingOut} notice={notice}>
-    {security ? securityContent : Page ? <Page key={activePath} session={session} identity={identity} portal={group?.prefix} page={active?.[0]} navigate={navigate} />
+    {security ? securityContent : Page ? <Page key={activePath} session={session} identity={identity} portal={group?.prefix} page={active?.[0]} employeeId={employeeId} navigate={navigate} />
       : <section className="panel"><p>Your account has no employee profile or assigned portal role.</p></section>}
   </PortalLayout>;
 }

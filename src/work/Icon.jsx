@@ -26,6 +26,9 @@ const paths = {
   download: "M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4",
   preview: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
   email: "M3 5h18v14H3z M3 6l9 7 9-7",
+  back: "M19 12H5 M11 6l-6 6 6 6",
+  edit: "M13 6l5 5 M4 20l5-1 12-12-4-4L5 15z",
+  plus: "M12 5v14 M5 12h14",
 };
 
 export default function Icon({ name, className = "", size = 18 }) {
