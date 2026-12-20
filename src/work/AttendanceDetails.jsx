@@ -1,6 +1,6 @@
 import { attendanceDuration, attendanceTime, liveTiming } from "./attendanceData.js";
 
-export function AttendanceSessions({ row, timezone, delta = 0 }) {
+export function AttendanceSessions({ row, timezone, delta = 0, compact = false }) {
   if (!row.sessions.length) return <p className="my-2 text-sm text-portal-muted">{row.source === "HISTORICAL_IMPORT"
     ? "Imported attendance has a daily total only." : "No punch-in sessions recorded for this date."}</p>;
   return <ol className="space-y-2">
@@ -14,7 +14,7 @@ export function AttendanceSessions({ row, timezone, delta = 0 }) {
             {session.status === "WORKING" ? "Working" : session.status === "ON_BREAK" ? "On break" : "Completed"}
           </span>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <dl className={`mt-3 grid grid-cols-2 gap-3 text-sm ${compact ? "" : "sm:grid-cols-4"}`}>
           {[["Punch in", attendanceTime(session.startedAt, timezone, row.workDate)],
             ["Punch out", attendanceTime(session.endedAt, timezone, row.workDate)],
             ["Break time", attendanceDuration(timing.breakMs)], ["Net working time", attendanceDuration(timing.workedMs)]].map(([label, value]) =>

@@ -1,16 +1,16 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminCard, Badge, Metrics, Segments } from "./adminUi.jsx";
 import { Status, Table } from "./common.jsx";
 import { currentMonth, day, human, useRemote } from "./data.js";
 import { TimesheetGrid } from "./EmployeeTimesheets.jsx";
 import { AttendanceSessions } from "./AttendanceDetails.jsx";
-import { attendanceDuration, attendanceStatus, attendanceTime, dailyTiming, liveTiming } from "./attendanceData.js";
+import { attendanceDuration, attendanceStatus, attendanceTime, liveTiming } from "./attendanceData.js";
+import AttendanceReview from "./AttendanceReview.jsx";
 
 const sections = [
   ["attendance", "Attendance"], ["tasks", "Work updates"], ["leave", "Leave"], ["timesheets", "Timesheets"],
 ];
 const headings = {
-  attendance: ["Date", "Status", "First punch in", "Last punch out", "Net work", "Breaks", "Sessions"],
   tasks: ["Date", "Work update", "Project", "Status"],
   leave: ["Leave dates", "Type / reason", "Days", "Status"],
   timesheets: ["Month", "Status", "Revision", "Submission"],
@@ -39,61 +39,32 @@ function LiveAttendance({ result }) {
   const open = row.open;
   const earlier = open && day(open.workDate) !== row.workDate;
   const status = earlier ? "Earlier session open" : attendanceStatus(row, row.workDate);
-  return <section className="mb-4 rounded-xl border border-portal-tint-strong bg-portal-tint/60 p-4">
+  return <section className="rounded-md border border-portal-border bg-portal-surface p-3.5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h3 className="m-0 font-semibold">Live attendance</h3><p className="mb-0 mt-1 text-xs text-portal-muted">{row.workDate} · {row.timezone}</p></div>
-      <Badge tone={earlier ? "negative" : open?.status === "ON_BREAK" ? "pending" : open ? "positive" : "neutral"}>{status}</Badge>
+      <div className="flex flex-wrap items-center gap-2"><h3 className="m-0 font-semibold">Live attendance today</h3><Badge tone={earlier ? "negative" : open?.status === "ON_BREAK" ? "pending" : open ? "positive" : "neutral"}>{status}</Badge></div>
+      <span className="text-xs text-portal-muted">{row.workDate} · {row.timezone} · Updated {attendanceTime(row.serverTime, row.timezone)}</span>
     </div>
     {result.error && <p role="alert" className="text-sm text-portal-error">Refresh failed. Displaying the last recorded update.</p>}
-    <Metrics values={[
+    <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-portal-border pt-3 sm:grid-cols-4">
+      {[
       ["Net working time today", attendanceDuration(row.workedMs)],
       ["Total break time today", attendanceDuration(row.breakMs)],
       ["First punch in", attendanceTime(row.sessions[0]?.startedAt, row.timezone, row.workDate)],
       ["Completed sessions", row.sessions.filter((session) => session.endedAt).length],
-    ]} />
+      ].map(([label, value]) => <div key={label}><dt className="text-xs text-portal-muted">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+    </dl>
     {earlier && <p className="text-sm font-medium text-portal-warning">Open since {attendanceTime(open.startedAt, row.timezone, row.workDate)}. Net work in this session: {attendanceDuration(liveTiming(open).workedMs)}. Review the original work date.</p>}
     <details><summary className="cursor-pointer text-sm font-semibold">Today’s punch details</summary>
       <div className="mt-3"><AttendanceSessions row={row} timezone={row.timezone} /></div>
     </details>
-    <p className="mb-0 mt-3 text-xs text-portal-muted">Updated at {attendanceTime(row.serverTime, row.timezone)} · Auto-refresh every 15 seconds.</p>
+    <p className="mb-0 mt-2 text-xs text-portal-muted">Auto-refresh every 15 seconds.</p>
   </section>;
-}
-
-function AttendanceRows({ result }) {
-  const [expanded, setExpanded] = useState(null);
-  const { items, timezone, workDate: today } = result.data;
-  const elapsedDays = items.filter((item) => item.workDate <= today).reverse();
-  if (!elapsedDays.length) return <p className="text-sm text-portal-muted">No elapsed dates in this month.</p>;
-  return <Table headings={headings.attendance}>
-    {elapsedDays.map((item) => {
-      const status = attendanceStatus(item, today);
-      const timing = dailyTiming(item);
-      const first = item.sessions[0];
-      const last = item.sessions.at(-1);
-      const open = item.sessions.some((session) => !session.endedAt);
-      return <Fragment key={item.workDate}>
-        <tr>
-          <td className="whitespace-nowrap font-medium">{item.workDate}</td>
-          <td><Badge tone={status === "Working" ? "positive" : open ? "pending" : "neutral"}>{status}</Badge>
-            {item.source === "HISTORICAL_IMPORT" && <span className="block text-xs text-portal-muted">Imported attendance</span>}
-            {item.flags.includes("PENDING_CORRECTION") && <span className="block text-xs text-portal-warning">Correction pending</span>}
-            {item.flags.includes("CROSS_MIDNIGHT") && <span className="block text-xs text-portal-muted">Crossed midnight</span>}</td>
-          <td>{attendanceTime(first?.startedAt, timezone, item.workDate)}</td>
-          <td>{attendanceTime(last?.endedAt, timezone, item.workDate)}</td>
-          <td className="whitespace-nowrap font-semibold tabular-nums">{item.source === "UNKNOWN" ? "—" : attendanceDuration(timing.workedMs)}{open && <span className="block text-xs font-normal text-portal-muted">In progress</span>}</td>
-          <td className="whitespace-nowrap tabular-nums">{item.source === "LIVE" ? attendanceDuration(timing.breakMs) : "—"}</td>
-          <td>{item.sessions.length > 0 ? <button type="button" className="secondary text-xs whitespace-nowrap" aria-expanded={expanded === item.workDate}
-            onClick={() => setExpanded(expanded === item.workDate ? null : item.workDate)}>{expanded === item.workDate ? "Hide" : `View ${item.sessions.length}`}</button> : "—"}</td>
-        </tr>
-        {expanded === item.workDate && <tr><td colSpan={headings.attendance.length} className="bg-portal-surface"><AttendanceSessions row={item} timezone={timezone} /></td></tr>}
-      </Fragment>;
-    })}
-  </Table>;
 }
 
 export default function EmployeeOverview({ session, employeeId }) {
   const [period, setPeriod] = useState(currentMonth);
   const [section, setSection] = useState("attendance");
+  const [attendanceView, setAttendanceView] = useState("calendar");
   const [cursor, setCursor] = useState("");
   const [selected, setSelected] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -125,15 +96,15 @@ export default function EmployeeOverview({ session, employeeId }) {
   return <AdminCard title="Employee activity" className="mt-5" actions={<div className="flex flex-wrap items-end gap-2"><button className="secondary text-sm" type="button" disabled={section === "attendance" && (live.pending || result.pending)} onClick={() => setRevision((value) => value + 1)}>Refresh activity</button><label className="text-sm font-semibold">Activity month
     <input type="month" value={period} onChange={(event) => { setPeriod(event.target.value); resetRecords(); }} />
   </label></div>}>
-    {(!summary.data || summary.error) && <Status result={summary} />}
-    {metrics && <Metrics values={[
+    {((section !== "attendance" && !summary.data) || summary.error) && <Status result={summary} />}
+    {section !== "attendance" && metrics && <Metrics values={[
       ["Net working time", attendanceDuration(metrics.totals.workedMs), `Through ${summary.data.through}`],
       ["Break time", attendanceDuration(metrics.totals.breakMs)],
       ["Attendance coverage", `${metrics.totals.knownScheduledDays} / ${metrics.eligibilityDays}`, "Scheduled days with records"],
       ["Work update coverage", `${metrics.updateDays} / ${metrics.workedDays}`, "Worked days with updates"],
     ]} />}
     <Segments label="Employee records" options={sections} value={section} onChange={(value) => { setSection(value); resetRecords(); }} />
-    {section === "attendance" && <LiveAttendance result={live} />}
+    {section === "attendance" && !result.data?.items.length && <LiveAttendance result={live} />}
     {!period && <p className="text-sm text-portal-muted">Select a month to view activity.</p>}
     {section === "leave" && <>
       <Status result={balance} empty="No leave balances configured." />
@@ -143,7 +114,8 @@ export default function EmployeeOverview({ session, employeeId }) {
       ])} />}
     </>}
     {(!result.data || result.error || !result.data.items.length) && <Status result={result} empty="No records for this month." />}
-    {section === "attendance" && result.data?.items.length > 0 && <AttendanceRows key={period} result={result} />}
+    {section === "attendance" && result.data?.items.length > 0 && <AttendanceReview key={period} report={result.data} period={period} metrics={metrics}
+      view={attendanceView} onView={setAttendanceView} livePanel={<LiveAttendance result={live} />} />}
     {section !== "attendance" && result.data?.items.length > 0 && <Table headings={headings[section]}>
       {result.data.items.map((item) => <tr key={item.id || item.workDate}>
         <RecordCells section={section} item={item} onSelect={setSelected} />
