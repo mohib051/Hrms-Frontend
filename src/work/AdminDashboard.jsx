@@ -12,7 +12,9 @@ const date = (value) => new Date(`${value}T00:00:00Z`);
 const percent = (value, total) => total ? Math.round(value * 100 / total) : 0;
 const styles = {
   working: { label: "Checked in", pill: "bg-emerald-50 text-emerald-900" },
-  recorded: { label: "Attendance recorded", pill: "bg-sky-50 text-sky-900" },
+  onBreak: { label: "On break", pill: "bg-amber-100 text-amber-900" },
+  earlierOpen: { label: "Earlier session open", pill: "bg-rose-50 text-rose-900" },
+  recorded: { label: "Punched out", pill: "bg-sky-50 text-sky-900" },
   notRecorded: { label: "No attendance yet", pill: "bg-amber-50 text-amber-950" },
   onLeave: { label: "On leave", pill: "bg-violet-50 text-violet-900" },
   off: { label: "Off schedule", pill: "bg-slate-100 text-slate-700" },
@@ -267,7 +269,7 @@ export default function AdminDashboard({ session, navigate }) {
         <Metric label="Active employees" value={number.format(report.activeEmployees)} detail={`${number.format(today.expected)} expected to work today`} tone="border-t-indigo-500" />
         <Metric label="Attendance coverage" value={today.expected ? `${percent(today.checkedIn, today.expected)}%` : "—"}
           detail={today.expected ? `${today.checkedIn} of ${today.expected} expected staff recorded` : "No employees expected to work"} tone="border-t-sky-500" />
-        <Metric label="Currently checked in" value={number.format(report.attendance.working)} detail={`${number.format(report.attendance.onLeave)} on full-day leave`} tone="border-t-emerald-500" />
+        <Metric label="Currently working" value={number.format(report.attendance.working)} detail={`${number.format(report.attendance.onBreak || 0)} on break · ${number.format(report.attendance.earlierOpen || 0)} earlier sessions open`} tone="border-t-emerald-500" />
         <Metric label="Work updates today" value={`${number.format(report.workUpdates.posted)}/${number.format(report.workUpdates.expected)}`}
           detail="Expected staff who posted an update" tone="border-t-violet-500" />
       </dl>

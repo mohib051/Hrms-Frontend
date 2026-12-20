@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, download, fetchDownloadBlob } from "../api.js";
+import { can } from "./access.js";
 import { AdminCard, AdminHeading, Badge, EmployeePicker } from "./adminUi.jsx";
 import { Status, Table } from "./common.jsx";
 import { currentMonth, useRemote } from "./data.js";
@@ -146,12 +147,8 @@ export function EmployeePayroll({ session }) {
   </div>;
 }
 
-async function uploadPdf(url, file) {
-  const response = await fetch(url, {
-    method: "PUT", headers: { "Content-Type": "application/pdf" }, body: file, redirect: "error",
-    credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(60_000),
-  });
-  if (!response.ok) throw new Error("The PDF could not be uploaded. Try again.");
+async function uploadPdf(session, revisionId, file) {
+  return api(session, `/payroll/admin/revisions/${revisionId}/file`, { method: "PUT", body: file, headers: { "Content-Type": "application/pdf" } });
 }
 
 const adminPath = "/payroll/admin";
@@ -203,9 +200,9 @@ function UploadPayslips({ session, replacement, onChanged, onCancel }) {
         idempotencyKey: entry.id, employeeId: entry.employee.id, payMonth: month,
         byteSize: entry.file.size, replacesRevision: replacement?.revision ?? null,
       } });
-      if (draft.uploadUrl) {
+      if (draft.uploadRequired) {
         // A retry can find that the earlier PUT completed even if its response was lost.
-        await uploadPdf(draft.uploadUrl, entry.file).catch(() => {});
+        await uploadPdf(session, draft.id, entry.file);
       }
       const verified = await api(session, `${adminPath}/revisions/${draft.id}/verify`, { method: "POST" });
       update(entry.id, { status: verified.status });
@@ -307,7 +304,9 @@ function PayrollHistory({ session, id }) {
   </AdminCard>;
 }
 
-export function AdminPayroll({ session }) {
+export function AdminPayroll({ session, identity }) {
+  const canUpload = can(identity, "payroll.upload");
+  const canPublish = can(identity, "payroll.publish");
   const [month, setMonth] = useState(currentMonth);
   const [employee, setEmployee] = useState(null);
   const [cursor, setCursor] = useState("");
@@ -338,10 +337,10 @@ export function AdminPayroll({ session }) {
 
   return <div className="space-y-4">
     <AdminHeading title="Salary & Payroll" description="Review and publish monthly PDF payslips." />
-    <div id="payslip-upload">
+    {canUpload && <div id="payslip-upload">
       <UploadPayslips key={replacement ? `${replacement.employee.id}-${replacement.payMonth}-${replacement.revision}` : "new"}
         session={session} replacement={replacement} onCancel={() => setReplacement(null)} onChanged={refresh} />
-    </div>
+    </div>}
     <AdminCard title="Payslip records">
       <div className="mb-4 grid items-start gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">Filter by pay month
@@ -364,14 +363,14 @@ export function AdminPayroll({ session }) {
               {draft && <>
                 {draft.status === "READY" && <DownloadButton session={session} path={`${adminPath}/revisions/${draft.id}/download`}
                   month={item.payMonth} label="Review PDF" />}
-                <button type="button" className="secondary text-xs" disabled={busy}
+                {(draft.status === "READY" ? canPublish : canUpload) && <button type="button" className="secondary text-xs" disabled={busy}
                   onClick={() => void act(draft, draft.status === "READY" ? "publish" : "verify")}>
                   {draft.status === "READY" ? "Publish" : "Verify upload"}
-                </button>
-                <button type="button" className="secondary text-xs" disabled={busy}
-                  onClick={() => { if (window.confirm("Discard this unpublished draft?")) void act(draft, "discard"); }}>Discard draft</button>
+                </button>}
+                {canUpload && <button type="button" className="secondary text-xs" disabled={busy}
+                  onClick={() => { if (window.confirm("Discard this unpublished draft?")) void act(draft, "discard"); }}>Discard draft</button>}
               </>}
-              {published && !draft && <button type="button" className="secondary text-xs" onClick={() => {
+              {canUpload && published && !draft && <button type="button" className="secondary text-xs" onClick={() => {
                 setReplacement({ employee: item.employee, payMonth: item.payMonth, revision: published.revision });
                 document.getElementById("payslip-upload")?.scrollIntoView();
               }}>Replace PDF</button>}

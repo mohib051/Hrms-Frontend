@@ -164,7 +164,7 @@ export function Notifications({ session, identity, navigate }) {
     <Status result={result} />
     {result.data?.items.map((item) => <div key={item.id} className="border-b border-portal-border py-2">
       <p>{item.message} · {new Date(item.createdAt).toLocaleString()}</p>
-      {item.type === "LEAVE_ADMIN" && identity.roles.includes("HR_ADMIN") &&
+      {item.type === "LEAVE_ADMIN" && identity.permissions.some(({ permission, scope }) => permission === "leave.read" && scope === "ORG") &&
         <a className="mr-3 text-sm font-semibold text-portal-action underline" href="/admin/approvals"
           onClick={(event) => navigate(event, "/admin/approvals")}>Open approvals</a>}
       {!item.readAt && <button className="secondary" disabled={command.busy} onClick={() => command.run(`/notifications/${item.id}/read`, "PATCH")}>Mark read</button>}

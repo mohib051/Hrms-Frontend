@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { download } from "../api.js";
+import { can } from "./access.js";
 import { Status, Table } from "./common.jsx";
 import { AdminCard, AdminHeading, Badge, Segments } from "./adminUi.jsx";
 import { currentMonth, day, hours, human, useCommand, useRemote } from "./data.js";
@@ -20,7 +21,7 @@ function SheetDetail({ session, identity, id, onDecision }) {
   const [exportError, setExportError] = useState("");
   const detail = result.data;
   const own = identity.employeeId === detail?.employeeId;
-  const reopen = identity.roles.includes("HR_ADMIN") && identity.roles.includes("SYSTEM_ADMIN");
+  const reopen = can(identity, "timesheet.reopen");
   return <AdminCard title="Timesheet details">
     <Status result={result} />
     {detail && <>
@@ -43,7 +44,7 @@ function SheetDetail({ session, identity, id, onDecision }) {
       {detail.actions.length > 0 && <ul className="my-3">
         {detail.actions.map((item) => <li key={item.id}>{new Date(item.createdAt).toLocaleString()} · {human(item.state)}{item.reason && ` · ${item.reason}`}</li>)}
       </ul>}
-      {!version && !own && detail.state === "SUBMITTED" && <form className="mt-4" onSubmit={(event) => {
+      {!version && !own && can(identity, "timesheet.review") && detail.state === "SUBMITTED" && <form className="mt-4" onSubmit={(event) => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
         void operation.run(`/timesheets/${id}/review`, "POST", {
@@ -147,7 +148,7 @@ function RequestQueue({ session, identity, section }) {
             </summary>
             {corrections && <p className="text-sm">{new Date(item.startedAt).toLocaleString()} – {new Date(item.endedAt).toLocaleString()}</p>}
             {item.reason && <p className="rounded-lg bg-white p-3 text-sm whitespace-pre-wrap">{item.reason}</p>}
-            <form className="mt-3 max-w-none sm:grid-cols-2" onSubmit={(event) => {
+            {can(identity, corrections ? "attendance.review" : "leave.review") && <form className="mt-3 max-w-none sm:grid-cols-2" onSubmit={(event) => {
               event.preventDefault();
               const values = new FormData(event.currentTarget);
               void command.run(`${endpoint}/${item.id}/review`, "POST", { decision: values.get("decision"), reason: values.get("reason") },
@@ -158,7 +159,7 @@ function RequestQueue({ session, identity, section }) {
               </select></label>
               <label className="text-sm font-medium">Reviewer note<input name="reason" required maxLength={2000} /></label>
               <button disabled={command.busy}>Record decision</button>
-            </form>
+            </form>}
           </details>
         </li>)}
       </ul>
@@ -171,10 +172,13 @@ function RequestQueue({ session, identity, section }) {
 }
 
 export function Approvals({ session, identity }) {
-  const [section, setSection] = useState("leave");
+  const available = queues.filter(([name]) => { const permission = name === "timesheets" ? "timesheet.read" : name === "corrections" ? "attendance.review" : "leave.read"; return can(identity, permission, "ORG") || can(identity, permission, "ASSIGNED"); });
+  const [selected, setSection] = useState(available[0]?.[0]);
+  const section = available.some(([name]) => name === selected) ? selected : available[0]?.[0];
+  if (!section) return <p>No review queues are available.</p>;
   return <>
     <AdminHeading title="Approvals" description="Review pending requests and submitted timesheets." />
-    <Segments label="Approval queues" options={queues} value={section} onChange={setSection} />
+    <Segments label="Approval queues" options={available} value={section} onChange={setSection} />
     {section === "timesheets" ? <TimesheetReviewQueue session={session} identity={identity} />
       : <RequestQueue key={section} session={session} identity={identity} section={section} />}
   </>;

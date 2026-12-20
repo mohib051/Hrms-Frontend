@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import LeaveRequestForm from "./LeaveRequestForm.jsx";
 import { day, useCommand, useRemote } from "./data.js";
+import { AttendanceSessions } from "./AttendanceDetails.jsx";
+import { attendanceDuration, attendanceTime, dailyTiming, liveTiming } from "./attendanceData.js";
 
 const refreshInterval = 60_000;
 const dayLabel = new Intl.DateTimeFormat(undefined, {
@@ -8,16 +10,6 @@ const dayLabel = new Intl.DateTimeFormat(undefined, {
 });
 const monthLabel = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
 const clockLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
-function duration(minutes) {
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-}
-
-function Progress({ value, total, label }) {
-  if (!total) return null;
-  return <progress aria-label={label} value={Math.min(value, total)} max={total}
-    className="h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-teal-100 [&::-webkit-progress-value]:bg-teal-600 [&::-moz-progress-bar]:bg-teal-600" />;
-}
 
 function Loading({ result }) {
   if (result.error) return <p role="alert" className="text-sm text-red-800">{result.error}</p>;
@@ -27,42 +19,46 @@ function Loading({ result }) {
 function ShiftCard({ attendance, now, operation, onPunch, navigate }) {
   const data = attendance.data;
   const open = data?.open;
-  const paused = Boolean(open?.breaks.length);
-  const elapsed = Math.floor(((data?.elapsedMs || 0) + (open && !paused ? Math.max(0, now - attendance.receivedAt) : 0)) / 1000);
+  const paused = open?.status === "ON_BREAK";
+  const delta = attendance.error ? 0 : Math.max(0, now - (attendance.receivedAt || now));
+  const timing = data ? dailyTiming(data, delta) : null;
+  const active = open ? liveTiming(open, delta) : null;
+  const activeBreak = open?.breaks.find((item) => !item.endedAt);
+  const currentBreakMs = activeBreak ? Math.max(0, Date.parse(data.serverTime) - Date.parse(activeBreak.startedAt)) + delta : 0;
   const currentDay = !open || day(open.workDate) === data.workDate;
-  const recorded = (data?.actualMinutes ?? data?.completedMinutes ?? 0) + (open && currentDay ? Math.floor(elapsed / 60) : 0);
-  const target = data?.requiredMinutes ?? 0;
   const state = open ? paused ? "On break" : "Punched in"
     : data?.sessions.length ? "Punched out" : "Ready to punch in";
+  const disabled = operation.busy || attendance.pending || Boolean(attendance.error);
 
   return <section className="panel mb-0 flex flex-col gap-5 sm:p-6" aria-labelledby="shift-title">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 id="shift-title" className="m-0 text-xl">Today’s shift</h2>
+      <h2 id="shift-title" className="m-0 text-xl">Today’s attendance</h2>
       {data && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${paused
         ? "bg-amber-100 text-amber-900" : open ? "bg-teal-100 text-teal-900" : "bg-slate-100 text-slate-700"}`}>{state}</span>}
     </div>
     <Loading result={attendance} />
     {data && <>
       <div className="rounded-2xl bg-teal-50 px-5 py-4">
-        <p className="m-0 text-sm font-medium text-teal-900">{open ? "Current session" : "Recorded today"}</p>
-        <p className="my-1 text-4xl font-bold tracking-tight text-teal-950 tabular-nums">
-          {duration(open ? Math.floor(elapsed / 60) : recorded)}
+        <p className="m-0 text-sm font-medium text-teal-900">Total net working time today</p>
+        <p className="my-1 text-3xl font-bold tracking-tight text-teal-950 tabular-nums sm:text-4xl">
+          {attendanceDuration(timing.workedMs, true)}
         </p>
-        {open && <p className="mt-1 mb-0 text-sm text-teal-900">{paused ? "The session timer is paused." : `Started at ${clockLabel.format(new Date(open.startedAt))}`}</p>}
-        {open && !currentDay && <p className="mb-0 text-sm font-medium text-amber-900">An earlier session is still open.</p>}
+        <p className="mb-0 text-xs text-teal-900">All of today’s sessions combined, excluding breaks.</p>
       </div>
-      <div className="grid grid-cols-3 gap-2 text-sm">
-        <div><span className="text-slate-600">Target</span><strong className="block tabular-nums">{duration(target)}</strong></div>
-        <div><span className="text-slate-600">Recorded</span><strong className="block tabular-nums">{duration(recorded)}</strong></div>
-        <div><span className="text-slate-600">Remaining</span><strong className="block tabular-nums">{duration(Math.max(0, target - recorded))}</strong></div>
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="rounded-lg bg-slate-50 p-3"><span className="text-slate-600">Total break time</span><strong className="block tabular-nums">{attendanceDuration(timing.breakMs, true)}</strong></div>
+        <div className="rounded-lg bg-slate-50 p-3"><span className="text-slate-600">Completed sessions</span><strong className="block tabular-nums">{data.sessions.filter((session) => session.endedAt).length}</strong></div>
       </div>
-      <Progress value={recorded} total={target} label="Progress toward today’s hours target" />
+      {open && <div className={`rounded-xl border p-3 text-sm ${paused ? "border-amber-200 bg-amber-50" : "border-teal-200 bg-white"}`}>
+        <p className="m-0 font-semibold">{paused ? "Break in progress" : "Current working session"}</p>
+        <p className="my-1 text-xl font-bold tabular-nums">{attendanceDuration(paused ? currentBreakMs : active.workedMs, true)}</p>
+        <p className="m-0 text-xs text-slate-600">Punched in at {attendanceTime(open.startedAt, data.timezone, data.workDate)}{paused ? " · Work timer paused" : ""}</p>
+        {!currentDay && <p className="mb-0 mt-2 font-medium text-amber-900">This session started on {day(open.workDate)}. Its time is recorded against that date. Punch out to start a new session today.</p>}
+      </div>}
       <div className="flex flex-wrap items-center gap-2 [&>button]:mt-0">
-        {!open && <button disabled={operation.busy || attendance.pending} onClick={() => onPunch("punch-in")}>Punch in</button>}
-        {open && (paused
-          ? <button disabled={operation.busy || attendance.pending} onClick={() => onPunch("breaks/end")}>End break</button>
-          : <><button className="secondary" disabled={operation.busy || attendance.pending} onClick={() => onPunch("breaks/start")}>Start break</button>
-            <button disabled={operation.busy || attendance.pending} onClick={() => onPunch("punch-out")}>Punch out</button></>)}
+        {!open && <button disabled={disabled} onClick={() => onPunch("punch-in")}>{data.sessions.length ? "Punch in again" : "Punch in"}</button>}
+        {open && <><button className="secondary" disabled={disabled} onClick={() => onPunch(paused ? "breaks/end" : "breaks/start")}>{paused ? "End break" : "Take a break"}</button>
+          <button disabled={disabled} onClick={() => onPunch("punch-out")}>Punch out</button></>}
         {open && <a href="/employee/daily-updates" className="rounded-md px-2 py-2 text-sm font-semibold text-portal-action underline-offset-4 hover:underline"
           onClick={(event) => navigate(event, "/employee/daily-updates")}>Add a work update</a>}
       </div>
@@ -81,13 +77,43 @@ function MonthlyHours({ summary, today, navigate }) {
     </div>
     <Loading result={summary} />
     {metrics && <>
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <div><span className="text-sm text-slate-600">Recorded</span><strong className="block text-2xl tabular-nums">{duration(metrics.actualMinutes)}</strong></div>
-        <div><span className="text-sm text-slate-600">Target so far</span><strong className="block text-2xl tabular-nums">{duration(metrics.requiredMinutes)}</strong></div>
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <span className="text-sm text-slate-600">Net working time</span><strong className="block text-3xl tabular-nums">{attendanceDuration(metrics.workedMs)}</strong>
+        <p className="mb-0 mt-2 text-xs text-slate-600">Includes ongoing sessions as of the last refresh.</p>
       </div>
-      <Progress value={metrics.actualMinutes} total={metrics.requiredMinutes} label="Recorded hours compared with this month’s target so far" />
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div><span className="text-slate-600">Break time</span><strong className="block tabular-nums">{attendanceDuration(metrics.breakMs)}</strong></div>
+        <div><span className="text-slate-600">Days with attendance</span><strong className="block tabular-nums">{metrics.attendanceDays}</strong></div>
+      </div>
       <a className="mt-auto w-fit text-sm font-semibold text-portal-action underline-offset-4 hover:underline"
         href="/employee/timesheets" onClick={(event) => navigate(event, "/employee/timesheets")}>View timesheets</a>
+    </>}
+  </section>;
+}
+
+function SessionHistory({ session, attendance, now, refreshRequest }) {
+  const [selected, setSelected] = useState("");
+  const today = attendance.data?.workDate;
+  const previous = useRemote(session, selected && selected !== today ? `/attendance/history?from=${selected}&through=${selected}` : null,
+    refreshRequest, { keepPrevious: true });
+  const historical = selected && selected !== today;
+  const result = historical ? previous : attendance;
+  const row = historical ? previous.data?.items[0] : attendance.data;
+  const delta = result.error ? 0 : Math.max(0, now - (result.receivedAt || now));
+  const timing = row && dailyTiming(row, delta);
+  return <section className="panel sm:p-6">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="m-0 text-xl">Attendance sessions</h2><p className="mb-0 mt-1 text-sm text-slate-600">Review your punch-ins, punch-outs and breaks by date.</p></div>
+      {today && <div className="flex items-end gap-2"><label className="text-xs font-semibold">Date
+        <input type="date" value={selected || today} max={today} onChange={(event) => setSelected(event.target.value)} />
+      </label><button type="button" className="secondary" onClick={() => setSelected("")}>Today</button></div>}
+    </div>
+    <Loading result={result} />
+    {row && <>
+      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+        <span>{row.workDate}</span><span>Work <strong>{attendanceDuration(timing.workedMs)}</strong></span><span>Breaks <strong>{attendanceDuration(timing.breakMs)}</strong></span>
+      </div>
+      <AttendanceSessions row={row} timezone={result.data.timezone} delta={delta} />
     </>}
   </section>;
 }
@@ -153,9 +179,16 @@ export default function EmployeeDashboard({ session, navigate }) {
     return () => clearTimeout(timer);
   }, [refreshRequest]);
 
+  useEffect(() => {
+    const update = () => { if (!document.hidden) setRefreshRequest({ at: Date.now() }); };
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
   const refresh = () => setRefreshRequest({ at: Date.now() });
   const punch = (action) => shift.run(`/attendance/${action}`, "POST", undefined, {
     headers: { "Idempotency-Key": crypto.randomUUID() }, done: refresh,
+    text: { "punch-in": "Punched in.", "punch-out": "Punched out. Session recorded.", "breaks/start": "Break started.", "breaks/end": "Break ended." }[action],
   });
 
   return <div className="space-y-5">
@@ -180,6 +213,7 @@ export default function EmployeeDashboard({ session, navigate }) {
       <ShiftCard attendance={attendance} now={now} operation={shift} onPunch={punch} navigate={navigate} />
       <MonthlyHours summary={summary} today={today} navigate={navigate} />
     </div>
+    <SessionHistory session={session} attendance={attendance} now={now} refreshRequest={refreshRequest} />
     <LeaveCard session={session} balances={balances} pending={summary.data?.pendingLeave} refresh={refresh} navigate={navigate} />
   </div>;
 }

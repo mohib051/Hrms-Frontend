@@ -4,9 +4,9 @@
 
 Use Node 24 LTS. On a fresh checkout, run `npm ci`. Run `npm run dev` for Vite on port 5173, `npm run lint` for ESLint, and `npm run build` for production assets in `dist/`.
 
-The Express API runs separately on port 5000. See `.env.example` for the API base URL planned for portal integration. Treat all `VITE_*` values as public.
+The Express API runs separately on port 5000. See `.env.example` for the API base URL. Treat all `VITE_*` values as public.
 
-Set the Supabase URL and publishable key in `.env.local`. Configure `/auth/callback` as an allowed Supabase redirect on the frontend origin when using invitation or recovery links. The portal restores the session after a reload in the same browser tab and renews its Supabase tokens as needed. Signing out clears the tab’s saved session.
+Only the backend API URL is required. Use the password or email OTP form. The backend stores the session and issues a rotating HttpOnly refresh cookie, allowing the browser to restore sign-in after a reload. For Docker, the frontend uses the same-origin `/api/v1` proxy.
 
 ## Styling
 

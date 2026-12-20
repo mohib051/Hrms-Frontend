@@ -10,6 +10,9 @@ import WorkUpdates from "./WorkUpdates.jsx";
 import { Approvals } from "./ReviewWork.jsx";
 import { ImportAdmin, LeaveAdmin, Notifications, TeamHome } from "./AdminWork.jsx";
 import { AdminPayroll, EmployeePayroll } from "./Payroll.jsx";
+import AccessManagement from "./AccessManagement.jsx";
+import { can } from "./access.js";
+import { AssignedTimesheets, Projects } from "./AssignedWork.jsx";
 
 const employeePages = [
   ["dashboard", "Dashboard", EmployeeDashboard],
@@ -17,15 +20,7 @@ const employeePages = [
   ["timesheets", "Timesheets", EmployeeTimesheets], ["profile", "Profile", Directory],
   ["payroll", "Salary & Payroll", EmployeePayroll],
 ];
-const managerPages = [
-  ["dashboard", "Dashboard", TeamHome], ["team", "Team", Directory],
-  ["approvals", "Approvals", Approvals], ["reports", "Reports", Reports],
-];
-const hrPages = [
-  ["dashboard", "Dashboard", AdminDashboard], ["employees", "Employees", Directory],
-  ["approvals", "Approvals", Approvals], ["calendar", "Calendar", AdminCalendar],
-  ["leave-policies", "Leave policies", LeaveAdmin], ["reports", "Reports", Reports],
-];
+const employeeAccess = ["dashboard.self", "task.read", "leave.read", "timesheet.read", "employee.read", "payroll.self"];
 
 export default function Portal({ session, identity }) {
   const [path, setPath] = useState(() => window.location.pathname);
@@ -35,17 +30,25 @@ export default function Portal({ session, identity }) {
     return () => window.removeEventListener("popstate", update);
   }, []);
 
-  const hr = identity.roles.includes("HR_ADMIN");
-  const sys = identity.roles.includes("SYSTEM_ADMIN");
-  const groups = [
-    ...(identity.employeeId ? [{ name: "Employee", prefix: "employee", entries: employeePages }] : []),
-    ...(identity.roles.includes("MANAGER") ? [{ name: "Manager", prefix: "manager", entries: managerPages }] : []),
-    ...(hr || sys ? [{ name: "Admin", prefix: "admin", entries: [
-      ...(hr ? hrPages : []),
-      ...(hr && sys ? [["payroll", "Salary & Payroll", AdminPayroll], ["imports", "Imports", ImportAdmin], ["audit", "Audit", Audit]] : []),
-      ...(sys ? [["settings", "Settings", Directory]] : []),
-    ] }] : []),
+  const has = (name) => can(identity, name);
+  const adminPages = [
+    ...(has("dashboard.admin") ? [["dashboard", "Dashboard", AdminDashboard]] : has("dashboard.team") ? [["dashboard", "Dashboard", TeamHome]] : []),
+    ...(can(identity, "employee.read", "ORG") || can(identity, "employee.read", "ASSIGNED") ? [["employees", "Employees", Directory]] : []),
+    ...(has("project.read") ? [["projects", "Projects", Projects]] : []),
+    ...(has("timesheet.edit_assigned") ? [["timesheet-drafts", "Timesheet drafts", AssignedTimesheets]] : []),
+    ...(["leave.read", "timesheet.read", "attendance.review"].some((name) => can(identity, name, "ORG") || can(identity, name, "ASSIGNED")) ? [["approvals", "Approvals", Approvals]] : []),
+    ...(has("calendar.manage") ? [["calendar", "Calendar", AdminCalendar]] : []),
+    ...(has("leave.policy") ? [["leave-policies", "Leave policies", LeaveAdmin]] : []),
+    ...(["attendance.read", "leave.read", "timesheet.read"].some((name) => can(identity, name, "ORG") || can(identity, name, "ASSIGNED")) ? [["reports", "Reports", Reports]] : []),
+    ...(has("payroll.read") ? [["payroll", "Salary & Payroll", AdminPayroll]] : []),
+    ...(has("import.manage") ? [["imports", "Imports", ImportAdmin]] : []),
+    ...(has("audit.read") ? [["audit", "Audit", Audit]] : []),
+    ...(has("role.manage") ? [["settings", "Access management", AccessManagement]] : []),
   ];
+  const groups = [
+    ...(identity.employeeId && identity.roles.includes("EMPLOYEE") ? [{ name: "Employee", prefix: "employee", entries: employeePages.filter((_, index) => can(identity, employeeAccess[index], "SELF")) }] : []),
+    ...(identity.roles.some((role) => ["ADMIN", "MANAGER", "HR", "FINANCE"].includes(role)) ? [{ name: "Admin", prefix: "admin", entries: adminPages }] : []),
+  ].filter((item) => item.entries.length);
   const group = groups.find(({ prefix }) => path.startsWith(`/${prefix}/`)) || groups[0];
   const active = group?.entries.find(([route]) => path === `/${group.prefix}/${route}`) || group?.entries[0];
   const Page = path === "/notifications" ? Notifications : active?.[2];
@@ -68,9 +71,9 @@ export default function Portal({ session, identity }) {
               ? "rounded-md bg-portal-header px-3 py-2 font-semibold text-white"
               : "rounded-md px-3 py-2 font-semibold hover:bg-portal-surface"}>{item.name}</a>;
         })}
-        <a href="/notifications" onClick={(event) => navigate(event, "/notifications")}
+        {has("notification.read") && <a href="/notifications" onClick={(event) => navigate(event, "/notifications")}
           aria-current={path === "/notifications" ? "page" : undefined}
-          className="rounded-md px-3 py-2 font-semibold hover:bg-portal-surface">Notifications</a>
+          className="rounded-md px-3 py-2 font-semibold hover:bg-portal-surface">Notifications</a>}
       </div>
       {group && path !== "/notifications" && <div className="flex flex-wrap gap-x-4 gap-y-2 pt-3">
         {group.entries.map(([route, label]) => {

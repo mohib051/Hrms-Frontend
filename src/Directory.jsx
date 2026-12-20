@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import { can } from "./work/access.js";
 import EmployeeOverview from "./work/EmployeeOverview.jsx";
 import { AdminHeading, Badge, EmployeePicker } from "./work/adminUi.jsx";
 import { Table } from "./work/common.jsx";
@@ -28,7 +29,7 @@ function EmployeeFields({ employee, departments }) {
   </>;
 }
 
-export default function Directory({ session, identity, portal, page }) {
+export default function Directory({ session, identity, portal }) {
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -44,11 +45,9 @@ export default function Directory({ session, identity, portal, page }) {
   const [account, setAccount] = useState("");
   const profileHeading = useRef(null);
   const personal = portal === "employee";
-  const hr = portal !== "manager" && !personal && identity.privilegedSession && identity.roles.includes("HR_ADMIN");
-  const sys = !personal && portal !== "manager" && identity.privilegedSession && identity.roles.includes("SYSTEM_ADMIN");
-  const manager = !personal && identity.privilegedSession && identity.roles.includes("MANAGER");
-  const codeOnboarding = identity.emailCodeOnboarding;
-  const adminDirectory = hr && page === "employees";
+  const hr = !personal && can(identity, "employee.create");
+  const manager = !personal && can(identity, "employee.read", "ASSIGNED");
+  const adminDirectory = !personal && can(identity, "employee.read", "ORG");
   const params = new URLSearchParams({
     search, ...(personal ? { employeeId: identity.employeeId } : {}),
     ...(department ? { departmentId: department } : {}), ...(account ? { active: account } : {}),
@@ -128,14 +127,14 @@ export default function Directory({ session, identity, portal, page }) {
   return <>
     {adminDirectory && <AdminHeading title="Employees" description="Find an employee and review their profile, assignments, and work history.">
       {catalog && <a href="#add-employee" className="rounded-lg bg-portal-action px-4 py-2 text-sm font-semibold text-white">
-        {codeOnboarding ? "Add employee" : "Invite employee"}
+        {"Add employee"}
       </a>}
     </AdminHeading>}
     <p role="status">{message}</p>
     <section className={adminDirectory
       ? "panel rounded-2xl border-slate-200 shadow-sm [&_thead]:bg-slate-50 [&_tbody>tr:hover]:bg-slate-50" : "panel"}>
-      <h2>{hr ? "Employee directory" : manager ? "My team" : "My profile"}</h2>
-      {(hr || manager) && <form className={adminDirectory ? "mb-4 max-w-none items-end sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]" : "inline"} onSubmit={(event) => {
+      <h2>{adminDirectory ? "Employee directory" : manager ? "My team" : "My profile"}</h2>
+      {(adminDirectory || manager) && <form className={adminDirectory ? "mb-4 max-w-none items-end sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]" : "inline"} onSubmit={(event) => {
         event.preventDefault();
         const filters = new FormData(event.currentTarget);
         setSearch(query.trim());
@@ -161,7 +160,7 @@ export default function Directory({ session, identity, portal, page }) {
             <span className="block text-xs text-slate-600">{employee.code}{employee.designation && ` · ${employee.designation}`}</span></td>
           <td>{employee.department?.name || "Unassigned"}</td><td>{employee.manager?.name || "Unassigned"}</td>
           <td><Badge tone={employee.active ? employee.invitationPending ? "pending" : "positive" : "neutral"}>
-            {employee.active ? employee.invitationPending ? "Sign-in setup pending" : "Active" : "Inactive"}
+            {employee.status}
           </Badge></td>
         </tr>)}
       </Table> : <ul className="records">
@@ -169,7 +168,7 @@ export default function Directory({ session, identity, portal, page }) {
           <button className="secondary" disabled={busy} onClick={() => openProfile(employee)}>
             {employee.name} · {employee.code}
           </button>
-          <span>{employee.active ? "Active" : "Inactive"}</span>
+          <span>{employee.status}</span>
         </li>)}
       </ul>}
       {visibleRecords?.nextCursor && <button className="secondary mt-3" onClick={nextPage} disabled={pageBusy}>Load more employees</button>}
@@ -179,20 +178,20 @@ export default function Directory({ session, identity, portal, page }) {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
         <div><h2 ref={profileHeading} tabIndex={-1} className="m-0 scroll-mt-4">{selected.name}</h2>
           <p className="mt-1 mb-0 text-sm text-slate-600">{selected.code}{selected.designation && ` · ${selected.designation}`}</p></div>
-        <Badge tone={selected.active ? "positive" : "neutral"}>{selected.active ? "Active account" : "Inactive account"}</Badge>
+        <Badge tone={selected.active ? "positive" : "neutral"}>{selected.status}</Badge>
       </div>
       <dl className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["Work email", selected.email], ["Department", selected.department?.name || "Unassigned"],
           ["Reports to", selected.manager?.name || "Unassigned"], ["Start date", selected.startDate],
           ["End date", selected.endDate || "—"], ["Projects", selected.projects.map(({ name }) => name).join(", ") || "Unassigned"],
-          ...(adminDirectory ? [["Sign-in setup", selected.invitationPending ? "Pending setup" : "Identity linked"]] : []),
+          ...(adminDirectory ? [["Sign-in setup", selected.status]] : []),
         ].map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-3">
           <dt className="text-xs font-semibold text-slate-600">{label}</dt><dd className="mt-1 text-sm wrap-anywhere">{value}</dd>
         </div>)}
       </dl>
       {(hr || manager) && <details className="text-xs text-slate-600"><summary>Employee reference</summary><code>{selected.id}</code></details>}
-      {(hr || manager) && <EmployeeOverview session={session} employeeId={selected.id} />}
+      {can(identity, "attendance.read", "ORG") && <EmployeeOverview session={session} employeeId={selected.id} />}
       {hr && catalog && <>
         <details><summary>Edit employee profile</summary>
           <form onSubmit={(event) => submit(event, (form) => mutate(`/employees/${selected.id}`, "PATCH",
@@ -218,41 +217,26 @@ export default function Directory({ session, identity, portal, page }) {
             <button disabled={busy}>Save projects</button>
           </form>
         </details>
-        {selected.active && <button className="secondary" disabled={busy} onClick={() => mutate(
-          `/employees/${selected.id}/invite`, "POST", undefined,
-          ({ invitation }) => invitation === "CODE_READY" ? "Employee can request a sign-in code." : "Invitation sent.", true,
-        )}>{codeOnboarding ? "Enable email-code sign-in" : "Send invitation"}</button>}
-        {identity.employeeId !== selected.id && <button className="secondary" disabled={busy} onClick={() => {
-          if (window.confirm(`Block HRMS access for ${selected.name}?`)) void mutate(
-            `/employees/${selected.id}/deactivate`, "POST", undefined,
-            ({ provider }) => provider === "PENDING"
-              ? "HRMS access blocked. Provider update pending. Retry from this profile."
-              : "HRMS access blocked.", true,
-          );
-        }}>{selected.active ? "Deactivate account" : "Retry provider deactivation"}</button>}
-        {!selected.active && <button className="secondary" disabled={busy} onClick={() => {
-          if (window.confirm(`Restore HRMS access for ${selected.name}?`)) void mutate(
-            `/employees/${selected.id}/reactivate`, "POST", undefined, "Access restored. The employee must sign in again.", true,
-          );
-        }}>Reactivate account</button>}
       </>}
+      {can(identity, "employee.manage_account") && identity.employeeId !== selected.id && <div className="flex flex-wrap gap-2">
+        {selected.active ? <>
+          <button className="secondary" disabled={busy} onClick={() => mutate(`/employees/${selected.id}/suspend`, "POST", undefined, "Account suspended.", true)}>Suspend account</button>
+          <button className="secondary" disabled={busy} onClick={() => { if (window.confirm(`Deactivate ${selected.name}?`)) void mutate(`/employees/${selected.id}/deactivate`, "POST", undefined, "Account deactivated.", true); }}>Deactivate account</button>
+        </> : <button className="secondary" disabled={busy} onClick={() => mutate(`/employees/${selected.id}/activate`, "POST", undefined, "Account activated. Employee can sign in.", true)}>Activate account</button>}
+      </div>}
     </section>}
 
     {hr && catalog && <>
       <section className="panel scroll-mt-4" id="add-employee">
-        <h2>{codeOnboarding ? "Add employee" : "Invite employee"}</h2>
+        <h2>{"Add employee"}</h2>
         <form onSubmit={(event) => submit(event, async (form, element) => {
           const saved = await mutate("/employees", "POST", { ...profileFields(form), email: form.get("email") },
-            ({ invitation }) => {
-              if (invitation === "CODE_READY") return "Employee created. They can request a sign-in code.";
-              if (invitation === "SENT") return "Employee invited.";
-              return "Employee created. Retry sign-in setup from their profile.";
-            });
+            ({ invitation }) => invitation === "ACTIVE" ? "Employee created and activated." : "Employee created. Activate the account from their profile.");
           if (saved) element.reset();
         })}>
           <EmployeeFields departments={catalog.departments} />
           <label>Work email<input name="email" type="email" required /></label>
-          <button disabled={busy}>{codeOnboarding ? "Create employee" : "Create and invite"}</button>
+          <button disabled={busy}>{"Create employee"}</button>
         </form>
       </section>
       <section className="panel">
@@ -276,20 +260,5 @@ export default function Directory({ session, identity, portal, page }) {
       </section>
     </>}
 
-    {sys && <section className="panel">
-      <h2>Manage roles</h2>
-      <form onSubmit={(event) => submit(event, (form) => mutate(
-        `/employees/${encodeURIComponent(form.get("employeeId").trim())}/roles`, "PUT",
-        { additionalRoles: form.getAll("roles") }, "Roles updated.",
-      ))}>
-        <label>Employee ID<input name="employeeId" required /></label>
-        <fieldset><legend>Replace additional roles</legend>
-          {["MANAGER", "HR_ADMIN", "SYSTEM_ADMIN"].map((role) => <label key={role}>
-            <input type="checkbox" name="roles" value={role} /> {role.replaceAll("_", " ")}
-          </label>)}
-        </fieldset>
-        <button disabled={busy}>Save roles</button>
-      </form>
-    </section>}
   </>;
 }

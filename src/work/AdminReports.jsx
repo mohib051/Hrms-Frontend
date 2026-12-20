@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { download } from "../api.js";
+import { can } from "./access.js";
 import { AdminCard, AdminHeading, Badge, EmployeePicker, Metrics } from "./adminUi.jsx";
 import { Status, Table } from "./common.jsx";
 import { currentMonth, hours, human, useRemote } from "./data.js";
@@ -14,15 +15,17 @@ function Pages({ cursor, setCursor, next, busy }) {
 
 export function Reports({ session, identity }) {
   const [params, setParams] = useState(() => ({ month: currentMonth(), source: "ALL" }));
-  const [kind, setKind] = useState("attendance");
-  const [formKind, setFormKind] = useState("attendance");
+  const reportTypes = [["attendance", "Attendance", "attendance.read"], ["leaves", "Leave", "leave.read"], ["timesheets", "Timesheets", "timesheet.read"]]
+    .filter(([, , permission]) => can(identity, permission, "ORG") || can(identity, permission, "ASSIGNED"));
+  const [kind, setKind] = useState(reportTypes[0]?.[0] || "attendance");
+  const [formKind, setFormKind] = useState(reportTypes[0]?.[0] || "attendance");
   const [cursor, setCursor] = useState("");
   const [exportError, setExportError] = useState("");
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value));
   if (cursor) query.set("cursor", cursor);
   const path = `/reports/${kind}?${query}`;
   const report = useRemote(session, path);
-  const hr = identity.roles.includes("HR_ADMIN");
+  const hr = can(identity, "directory.read");
   const departments = useRemote(session, hr ? "/departments" : null);
   const clients = useRemote(session, hr ? "/clients" : null);
   const projects = useRemote(session, hr ? "/projects" : null);
@@ -49,7 +52,7 @@ export function Reports({ session, identity }) {
       }}>
         <div className="grid items-start gap-3 sm:grid-cols-3">
           <label className="text-sm font-medium">Report type<select value={formKind} onChange={(event) => setFormKind(event.target.value)}>
-            <option value="attendance">Attendance</option><option value="leaves">Leave</option><option value="timesheets">Timesheets</option>
+            {reportTypes.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></label>
           <label className="text-sm font-medium">Month<input name="month" type="month" defaultValue={params.month} required /></label>
           {formKind === "attendance" && <label className="text-sm font-medium">Attendance source
