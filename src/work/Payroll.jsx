@@ -5,6 +5,7 @@ import { AdminCard, AdminHeading, Badge, EmployeePicker } from "./adminUi.jsx";
 import { Status, Table } from "./common.jsx";
 import { currentMonth, useRemote } from "./data.js";
 import Icon from "./Icon.jsx";
+import BulkPayslips from "./BulkPayslips.jsx";
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -151,6 +152,14 @@ async function uploadPdf(session, revisionId, file) {
 
 const adminPath = "/payroll/admin";
 
+async function stagePdf(session, entry, employeeId, payMonth, replacesRevision) {
+  const draft = await api(session, `${adminPath}/uploads`, { method: "POST", body: {
+    idempotencyKey: entry.id, employeeId, payMonth, byteSize: entry.file.size, replacesRevision,
+  } });
+  if (draft.uploadRequired) await uploadPdf(session, draft.id, entry.file);
+  return api(session, `${adminPath}/revisions/${draft.id}/verify`, { method: "POST" });
+}
+
 function UploadPayslips({ session, replacement, onChanged, onCancel }) {
   const [month, setMonth] = useState(() => replacement?.payMonth || currentMonth());
   const [entries, setEntries] = useState([]);
@@ -194,15 +203,7 @@ function UploadPayslips({ session, replacement, onChanged, onCancel }) {
   async function stage(entry) {
     update(entry.id, { started: true, error: "" });
     try {
-      const draft = await api(session, `${adminPath}/uploads`, { method: "POST", body: {
-        idempotencyKey: entry.id, employeeId: entry.employee.id, payMonth: month,
-        byteSize: entry.file.size, replacesRevision: replacement?.revision ?? null,
-      } });
-      if (draft.uploadRequired) {
-        // A retry can find that the earlier PUT completed even if its response was lost.
-        await uploadPdf(session, draft.id, entry.file);
-      }
-      const verified = await api(session, `${adminPath}/revisions/${draft.id}/verify`, { method: "POST" });
+      const verified = await stagePdf(session, entry, entry.employee.id, month, replacement?.revision ?? null);
       update(entry.id, { status: verified.status });
     } catch (error) {
       update(entry.id, { error: error.message,
@@ -303,6 +304,7 @@ function PayrollHistory({ session, id }) {
 }
 
 export function AdminPayroll({ session, identity }) {
+  const [bulk, setBulk] = useState(false);
   const canUpload = can(identity, "payroll.upload");
   const canPublish = can(identity, "payroll.publish");
   const [month, setMonth] = useState(currentMonth);
@@ -334,7 +336,11 @@ export function AdminPayroll({ session, identity }) {
   }
 
   return <div className="space-y-4">
-    <AdminHeading title="Salary & Payroll" description="Review and publish monthly PDF payslips." />
+    <AdminHeading title="Salary & Payroll" description="Review and publish monthly PDF payslips.">
+      {canUpload && <button type="button" onClick={() => setBulk(true)}><Icon name="imports" />Bulk upload</button>}
+    </AdminHeading>
+    {bulk && canUpload && <BulkPayslips session={session} canPublish={canPublish} maxBytes={maxBytes}
+      stagePdf={stagePdf} onChanged={refresh} onClose={() => setBulk(false)} />}
     {canUpload && <div id="payslip-upload">
       <UploadPayslips key={replacement ? `${replacement.employee.id}-${replacement.payMonth}-${replacement.revision}` : "new"}
         session={session} replacement={replacement} onCancel={() => setReplacement(null)} onChanged={refresh} />
